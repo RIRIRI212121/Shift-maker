@@ -146,11 +146,17 @@ render();
 $("submit").onclick = () => {
   const name = $("name").value.replace(/[\s　]/g, "");
   if (!name) { $("status").textContent = "氏名を入れてください。"; return; }
-  const comment = $("comment").value.trim().replace(/"/g, '""');
-  const lines = ["name,date,from,to,メモ"];
+  if (entries.size === 0 &&
+      !confirm("入れる日が1日もありません。全日「休み希望」として提出しますか？")) return;
+  const comment = $("comment").value.trim().replace(/[\r\n]+/g, " ").replace(/"/g, '""');
+  const ds = dates();
+  // 提出済みマーカー行: 全日休み希望（希望0件）でも店長側で「提出済み」と分かるようにする。
+  // コメントもこの行に載せる（希望行ごとに繰り返さない）。
+  const lines = ["name,date,from,to,メモ",
+    `${name},__submitted__,${ds[0]},${ds[ds.length - 1]},"${comment}"`];
   let count = 0;
   [...entries.entries()].sort().forEach(([date, e]) => {
-    lines.push(`${name},${date},${e.from},${e.to},"${comment}"`);
+    lines.push(`${name},${date},${e.from},${e.to},""`);
     count++;
   });
   const blob = new Blob(["\uFEFF" + lines.join("\n")], { type: "text/csv" });
@@ -158,7 +164,9 @@ $("submit").onclick = () => {
   a.href = URL.createObjectURL(blob);
   a.download = `希望提出_${name}_${dates()[0]}.csv`;
   document.body.appendChild(a); a.click(); a.remove();
-  $("status").textContent = `${name}さんの希望${count}件を提出ファイルにしました。このファイルを店長に送ってください。`;
+  $("status").textContent = count
+    ? `${name}さんの希望${count}件を提出ファイルにしました。このファイルを店長に送ってください。`
+    : `${name}さんの全日休み希望を提出ファイルにしました。このファイルを店長に送ってください。`;
 };
 </script>
 </body>

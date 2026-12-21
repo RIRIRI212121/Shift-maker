@@ -1349,11 +1349,19 @@ function loadWorkbook(wb, fileName) {
   // 希望提出ファイルは、読み込み済みの名簿にその人の希望だけを反映する
   if (fileName && fileName.includes("希望提出") && staff && staff.length && hopeRows) {
     const byName = new Map();
+    const submitted = new Map(); // name -> {from,to,comment}（全日休み希望でも提出済みと分かる）
     for (const row of hopeRows) {
       const name = String(row.name || "").replace(/[\s　]/g, "");
+      if (!name) continue;
+      if (String(row.date || "").trim() === "__submitted__") {
+        if (!byName.has(name)) byName.set(name, new Map());
+        submitted.set(name, { from: row.from, to: row.to,
+          comment: String(row["メモ"] || "").trim() });
+        continue;
+      }
       const date = parseDateCell(row.date);
       const from = parseTimeCell(row.from), to = parseTimeCell(row.to);
-      if (!name || !date || from == null || to == null) continue;
+      if (!date || from == null || to == null) continue;
       if (!byName.has(name)) byName.set(name, new Map());
       byName.get(name).set(date, { from, to });
     }
@@ -1369,8 +1377,14 @@ function loadWorkbook(wb, fileName) {
     }
     renderNg();
     $("dlHopes").style.display = "";
+    const notes = [...byName.entries()].map(([name, m]) => {
+      const s = submitted.get(name);
+      let t = m.size ? `${name}さんの希望${m.size}件` : `${name}さんは全日休み希望`;
+      if (s && s.comment) t += `（コメント: ${s.comment}）`;
+      return t;
+    });
     setStatus($("fileStatus"),
-      `${[...byName.keys()].join("、")}さんの希望${merged}件を反映しました（名簿は${staff.length}人のまま）。`, true);
+      `${notes.join("、")}を反映しました（名簿は${staff.length}人のまま）。`, true);
     return;
   }
   hopes = new Map();

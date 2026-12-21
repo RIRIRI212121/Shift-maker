@@ -67,7 +67,22 @@ if (params.get("month")) {
   monthSel.disabled = true;
 }
 if (params.get("half")) { $("half").value = params.get("half"); $("half").disabled = true; }
+if (params.get("from") && params.get("to")) {
+  monthSel.parentElement.innerHTML =
+    `<span>対象期間: <b>${params.get("from")} 〜 ${params.get("to")}</b></span>` +
+    (params.get("deadline") ? `<span style="color:#dc2626">締切: ${params.get("deadline")}</span>` : "");
+}
 function dates() {
+  if (params.get("from") && params.get("to")) {
+    const out = [];
+    let d = new Date(params.get("from") + "T00:00:00");
+    const end = new Date(params.get("to") + "T00:00:00");
+    while (d <= end && out.length < 62) {
+      out.push(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`);
+      d.setDate(d.getDate() + 1);
+    }
+    return out;
+  }
   const [y, m] = monthSel.value.split("-").map(Number);
   const last = new Date(y, m, 0).getDate();
   const [from, to] = $("half").value === "first" ? [1, 15] : [16, last];
@@ -127,8 +142,8 @@ function render() {
     box.appendChild(row);
   });
 }
-monthSel.onchange = render;
-$("half").onchange = render;
+if (monthSel) monthSel.onchange = render;
+if ($("half")) $("half").onchange = render;
 render();
 $("submit").onclick = () => {
   const name = $("name").value.replace(/[\s　]/g, "");

@@ -291,31 +291,6 @@
   </details>
 </section>
 
-<section>
-  <details id="inviteDetails">
-    <summary>従業員に希望提出リンクを送る</summary>
-    <p class="hint" style="margin-top:8px">対象期間を決めてリンクを作ると、従業員はその期間だけ入力できる画面が開きます。リンクをLINEなどで送ってください。</p>
-    <div class="row" style="margin-top:10px">
-      <label>何日から</label><input type="date" id="inviteFrom">
-      <label>何日まで</label><input type="date" id="inviteTo">
-      <label>締切（任意）</label><input type="date" id="inviteDeadline">
-    </div>
-    <div class="row" style="margin-top:10px">
-      <label>営業時間</label>
-      <input type="number" id="inviteOpen" step="0.5" min="0" max="24" style="width:70px">
-      <span>〜</span>
-      <input type="number" id="inviteClose" step="0.5" min="0" max="24" style="width:70px">
-      <span class="note">（終日の時間になります）</span>
-    </div>
-    <div class="row" style="margin-top:12px">
-      <button class="primary" id="inviteMake">リンクを作る</button>
-      <button id="inviteCopy" style="display:none">リンクをコピー</button>
-      <a id="inviteLine" href="#" target="_blank" rel="noopener" style="display:none">LINEで送る</a>
-    </div>
-    <div class="status" id="inviteStatus" style="word-break:break-all"></div>
-  </details>
-</section>
-
 <div class="row" style="justify-content:center">
   <label style="font-size:14px">考える時間</label>
   <select id="thinkTime">
@@ -1855,43 +1830,6 @@ $("roleAdd").onclick = () => {
   settings.rolePrefs = settings.rolePrefs || {};
   settings.rolePrefs[name] = { "大阪": $("roleA").value, "桜": $("roleB").value };
   saveSettings(); renderRoles();
-};
-
-// ---- 希望提出リンク ----
-$("inviteDetails").addEventListener("toggle", () => {
-  if (!$("inviteDetails").open) return;
-  const { dates } = periodDates();
-  if (!$("inviteFrom").value) $("inviteFrom").value = dates[0];
-  if (!$("inviteTo").value) $("inviteTo").value = dates[dates.length - 1];
-  if (!$("inviteOpen").value)
-    $("inviteOpen").value = Math.min(...settings.bands.map((b) => b.start));
-  if (!$("inviteClose").value)
-    $("inviteClose").value = Math.max(...settings.bands.map((b) => b.end));
-});
-let inviteUrl = "";
-$("inviteMake").onclick = () => {
-  const from = $("inviteFrom").value, to = $("inviteTo").value;
-  if (!from || !to || to < from) {
-    setStatus($("inviteStatus"), "期間を正しく入れてください。", false); return;
-  }
-  const base = location.protocol.startsWith("http")
-    ? new URL("submit.html", location.href).href
-    : "https://shift-maker-lovat.vercel.app/submit.html";
-  const q = new URLSearchParams({ from, to,
-    open: $("inviteOpen").value, close: $("inviteClose").value });
-  if ($("inviteDeadline").value) q.set("deadline", $("inviteDeadline").value);
-  inviteUrl = `${base}?${q}`;
-  $("inviteCopy").style.display = "";
-  const line = $("inviteLine");
-  line.style.display = "";
-  line.href = "https://line.me/R/msg/text/?" + encodeURIComponent(
-    `シフト希望の提出をお願いします（${from}〜${to}）\n${inviteUrl}`);
-  setStatus($("inviteStatus"), inviteUrl, true);
-};
-$("inviteCopy").onclick = async () => {
-  try { await navigator.clipboard.writeText(inviteUrl);
-    setStatus($("inviteStatus"), "コピーしました: " + inviteUrl, true);
-  } catch (e) { setStatus($("inviteStatus"), inviteUrl, true); }
 };
 
 // ---- 一緒にしない組み合わせ ----

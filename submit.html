@@ -42,7 +42,7 @@
   </div>
   <button class="primary" id="submit" style="margin-top:16px">提出する</button>
   <div id="status"></div>
-  <p class="note">提出するとファイルがダウンロードされます。そのファイルを店長に送ってください。</p>
+  <p class="note">入れる日だけ時間を入れてください。未入力の日は休み希望として扱われます。提出するとファイルがダウンロードされるので、そのファイルを店長に送ってください。</p>
 </main>
 <script>
 const entries = new Map();
@@ -104,7 +104,7 @@ function render() {
   dates().forEach((date) => {
     const dt = new Date(date + "T00:00:00");
     const e = entries.get(date);
-    const label = !e ? "未入力" : e === "off" ? "休み希望" : `${fmt(e.from)} 〜 ${fmt(e.to)}`;
+    const label = !e ? "休み希望" : `${fmt(e.from)} 〜 ${fmt(e.to)}`;
     const color = dt.getDay() === 0 ? "#dc2626" : dt.getDay() === 6 ? "#2563eb" : "#111827";
     const row = document.createElement("div");
     row.className = "day";
@@ -115,11 +115,10 @@ function render() {
       `<span style="margin-left:auto;color:#9ca3af">›</span></div>` +
       `<div class="editor"><div class="row">` +
       `<button data-act="allday">終日</button>` +
-      `<select data-f="from">${timeOptions(e && e !== "off" ? e.from : 17)}</select><span>〜</span>` +
-      `<select data-f="to">${timeOptions(e && e !== "off" ? e.to : CLOSE)}</select>` +
+      `<select data-f="from">${timeOptions(e ? e.from : 17)}</select><span>〜</span>` +
+      `<select data-f="to">${timeOptions(e ? e.to : CLOSE)}</select>` +
       `<button data-act="set">この時間で入れる</button>` +
-      `<button data-act="off">休み希望</button>` +
-      `<button data-act="clear">未入力に戻す</button>` +
+      `<button data-act="clear">休み希望に戻す</button>` +
       `</div></div>`;
     const editor = row.querySelector(".editor");
     row.firstElementChild.onclick = () => {
@@ -134,7 +133,6 @@ function render() {
           if (to <= from) { $("status").textContent = "終了時間は開始時間より後にしてください。"; return; }
           entries.set(date, { from, to });
         }
-        else if (btn.dataset.act === "off") entries.set(date, "off");
         else entries.delete(date);
         render();
       };
@@ -152,7 +150,6 @@ $("submit").onclick = () => {
   const lines = ["name,date,from,to,メモ"];
   let count = 0;
   [...entries.entries()].sort().forEach(([date, e]) => {
-    if (e === "off") return;
     lines.push(`${name},${date},${e.from},${e.to},"${comment}"`);
     count++;
   });

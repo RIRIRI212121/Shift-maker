@@ -130,7 +130,7 @@
     <div class="big">ここにExcel・写真をドラッグ＆ドロップ</div>
     <div class="small">またはクリックしてファイルを選ぶ（.xlsx / .jpg / .png）</div>
   </div>
-  <input type="file" id="file" accept=".xlsx,.xls,.csv,image/*" hidden>
+  <input type="file" id="file" accept=".xlsx,.xls,.csv,image/*" multiple hidden>
   <div class="status" id="fileStatus"></div>
     <button id="dlHopes" style="display:none;margin-top:8px">希望を入れたExcelをダウンロード（フォーマット形式）</button>
   <div id="ocrConfirm" style="display:none;margin-top:14px"></div>
@@ -1688,16 +1688,22 @@ async function handleFile(file) {
 }
 const drop = $("drop");
 drop.onclick = () => $("file").click();
-$("file").onchange = (e) => { if (e.target.files[0]) handleFile(e.target.files[0]); };
+$("file").onchange = async (e) => {
+  const files = [...e.target.files];
+  // 名簿のExcelを先に、希望提出ファイルを後に読み込む
+  files.sort((x, y) => (x.name.includes("希望提出") ? 1 : 0) - (y.name.includes("希望提出") ? 1 : 0));
+  for (const f of files) await handleFile(f);
+};
 for (const ev of ["dragover", "dragenter"]) {
   drop.addEventListener(ev, (e) => { e.preventDefault(); drop.classList.add("over"); });
 }
 for (const ev of ["dragleave", "drop"]) {
   drop.addEventListener(ev, (e) => { e.preventDefault(); drop.classList.remove("over"); });
 }
-drop.addEventListener("drop", (e) => {
-  const f = e.dataTransfer.files[0];
-  if (f) handleFile(f);
+drop.addEventListener("drop", async (e) => {
+  const files = [...e.dataTransfer.files];
+  files.sort((x, y) => (x.name.includes("希望提出") ? 1 : 0) - (y.name.includes("希望提出") ? 1 : 0));
+  for (const f of files) await handleFile(f);
 });
 
 // ---- テンプレート / ダミー ----

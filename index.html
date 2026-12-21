@@ -1,0 +1,2318 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>シフト作成</title>
+<meta name="theme-color" content="#2563eb">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="シフト作成">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<style>
+  :root{--bg:#f4f6f8;--card:#fff;--ink:#1c2733;--muted:#6b7a89;--accent:#2563eb;--accent2:#1d4ed8;
+        --line:#e2e8f0;--warn:#dc2626;--warnbg:#fef2f2;--ok:#15803d;--okbg:#f0fdf4;--radius:14px}
+  *{box-sizing:border-box}
+  body{margin:0;font-family:-apple-system,"Hiragino Sans","Noto Sans JP",sans-serif;background:var(--bg);color:var(--ink)}
+  header{background:var(--accent);color:#fff;padding:18px 20px}
+  header h1{margin:0;font-size:22px}
+  header p{margin:4px 0 0;font-size:13px;opacity:.9}
+  main{max-width:980px;margin:0 auto;padding:16px;display:flex;flex-direction:column;gap:14px}
+  section{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:16px}
+  h2{margin:0 0 4px;font-size:16px;display:flex;align-items:center;gap:8px}
+  .step{display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;border-radius:50%;
+        background:var(--accent);color:#fff;font-size:13px;flex:none}
+  .hint{color:var(--muted);font-size:13px;margin:0 0 12px}
+  #drop{border:2px dashed #b6c4d6;border-radius:var(--radius);padding:28px 16px;text-align:center;cursor:pointer;
+        transition:.15s;background:#f8fafc}
+  #drop.over{border-color:var(--accent);background:#eff6ff}
+  #drop .big{font-size:17px;font-weight:600}
+  #drop .small{color:var(--muted);font-size:13px;margin-top:6px}
+  .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+  button{font:inherit;border:1px solid var(--line);background:#fff;border-radius:10px;padding:9px 16px;cursor:pointer}
+  button:hover{background:#f1f5f9}
+  button.primary{background:var(--accent);color:#fff;border-color:var(--accent);font-weight:700;
+                 font-size:17px;padding:14px;width:100%}
+  button.primary:hover{background:var(--accent2)}
+  button.primary:disabled{opacity:.5;cursor:wait}
+  .status{margin-top:10px;font-size:14px;padding:10px 12px;border-radius:10px;display:none}
+  .status.ok{display:block;background:var(--okbg);color:var(--ok)}
+  .status.err{display:block;background:var(--warnbg);color:var(--warn)}
+  input[type=month],input[type=text]{font:inherit;padding:9px 10px;border:1px solid var(--line);border-radius:10px}
+  .seg{display:inline-flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+  .seg button{border:0;border-radius:0;padding:9px 18px}
+  .seg button.on{background:var(--accent);color:#fff;font-weight:700}
+  details summary{cursor:pointer;font-weight:600;font-size:15px;padding:2px 0}
+  table{border-collapse:collapse;width:100%;font-size:14px}
+  th,td{border-bottom:1px solid var(--line);padding:8px 6px;text-align:left;vertical-align:middle}
+  th{color:var(--muted);font-weight:600;font-size:12px}
+  .chip{display:inline-block;padding:2px 10px;border-radius:999px;font-size:13px;font-weight:600}
+  .c-社員{background:#fce7f3}.c-青{background:#dbeafe}.c-緑{background:#dcfce7}
+  .c-オレンジ{background:#ffedd5}.c-ピンク新人{background:#fce7f3}.c-白{background:#e5e7eb}
+  label.chk{display:inline-flex;gap:4px;align-items:center;margin-right:10px;font-size:13px;white-space:nowrap}
+  .stepper{display:inline-flex;align-items:center;gap:6px}
+  .stepper button{width:30px;height:30px;padding:0;font-size:16px;line-height:1}
+  .stepper b{min-width:18px;text-align:center}
+  .bandgroup{font-weight:700;margin:14px 0 4px}
+  .cards{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:12px}
+  .card{flex:1;min-width:130px;border:1px solid var(--line);border-radius:12px;padding:12px;text-align:center}
+  .card .num{font-size:24px;font-weight:800}
+  .card .lbl{color:var(--muted);font-size:12px}
+  .card.bad .num{color:var(--warn)}
+  .warnlist{background:var(--warnbg);color:var(--warn);border-radius:10px;padding:10px 14px;font-size:14px;margin-bottom:12px}
+  .tablewrap{overflow-x:auto;border:1px solid var(--line);border-radius:12px}
+  .tablewrap table{font-size:12.5px;white-space:nowrap}
+  .tablewrap th,.tablewrap td{border:1px solid var(--line);padding:5px 6px;text-align:center}
+  .tablewrap td.name{text-align:left;font-weight:600;position:sticky;left:0;background:#fff}
+  .tablewrap th.busy{background:#fff7ed}
+  #result{display:none}
+  .note{color:var(--muted);font-size:12.5px}
+  select{font:inherit;padding:9px 10px;border:1px solid var(--line);border-radius:10px;background:#fff}
+  .ngitem{display:inline-flex;gap:8px;align-items:center;border:1px solid var(--line);
+          border-radius:999px;padding:5px 6px 5px 14px;margin:0 8px 8px 0;font-size:14px}
+  .ngitem button{border:0;padding:2px 8px;border-radius:999px}
+  .tablewrap td.cell{cursor:pointer}
+  .tablewrap td.locked{background:#fef9c3;box-shadow:inset 0 0 0 2px #eab308;font-weight:700}
+  .tablewrap td.name,.tablewrap th.date{cursor:pointer}
+  .timein{width:64px;font:inherit;padding:7px 8px;border:1px solid var(--line);border-radius:8px}
+  .tablewrap th.shortage{background:#dc2626;color:#fff}
+  .tablewrap td.shortagecol{background:#fef2f2}
+  .tablewrap tr.shortagerow td{background:#fef2f2;color:#b91c1c;font-size:11.5px;
+    line-height:1.5;vertical-align:top;white-space:normal;min-width:92px}
+  .tablewrap tr.shortagerow td.name{background:#dc2626;color:#fff;font-weight:700}
+  .cal{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;max-width:560px}
+  .cal div{border:1px solid var(--line);border-radius:8px;padding:5px 6px;font-size:12.5px;min-height:34px}
+  .cal .dow{text-align:center;font-weight:700;min-height:0;background:#f8fafc}
+  .cal .sat{color:#2563eb}.cal .sun,.cal .hol{color:#dc2626}
+  .cal .hol{background:#fef2f2;font-weight:700}
+  .cal .sel{box-shadow:inset 0 0 0 2px var(--accent)}
+  .cal .dim{opacity:.35}
+  .cal .hname{display:block;font-size:10.5px;line-height:1.25}
+  #helpBtn{float:right;background:rgba(255,255,255,.18);color:#fff;border-color:rgba(255,255,255,.4)}
+  .modal{position:fixed;inset:0;background:rgba(15,23,42,.55);display:none;
+         align-items:center;justify-content:center;padding:16px;z-index:50}
+  .modal.open{display:flex}
+  .modalbox{background:#fff;border-radius:16px;max-width:520px;width:100%;padding:22px;
+            max-height:88vh;overflow:auto}
+  .modalbox h2{font-size:19px;margin-bottom:12px}
+  .modalbox ol{margin:0 0 14px;padding-left:22px;line-height:1.9;font-size:15px}
+  .modalbox .sub{color:var(--muted);font-size:13.5px;line-height:1.7}
+</style>
+</head>
+<body>
+<header>
+  <button id="helpBtn">？ 使い方</button>
+  <h1>シフト作成</h1>
+  <p>希望Excelを入れて、ボタンを押すだけ。条件と人数はこの端末に保存されます。</p>
+</header>
+<main>
+<div class="modal" id="helpModal">
+  <div class="modalbox">
+    <h2>使い方（3ステップ）</h2>
+    <ol>
+      <li><b>希望Excel・写真を入れる</b><br>みんなの希望が入ったExcel、またはシフト表のスクショを放り込むだけ。手元にないときは「ダミーデータで試す」で動きを見られます。</li>
+      <li><b>期間を確認する</b><br>希望の日付に合わせて自動で合います。繁忙日にしたい曜日・日・期間（セール等）もここで設定できます。</li>
+      <li><b>「シフトを作る」を押す</b><br>希望の中だけで組みます。足りない時間帯は赤く出るので、そこだけ後で調整してください。結果のセルをクリックするとロックできて、ロック以外だけ組み直せます。</li>
+    </ol>
+    <p class="sub">色ごとの条件（新人には補助がいる、など）と時間帯ごとの人数は、下の設定で変えられます。変えた内容はこの端末に自動で保存されるので、次回からはExcelを入れて押すだけです。</p>
+    <p class="sub">スマホでは、ブラウザの共有メニューから「ホーム画面に追加」すると、アプリのようにアイコンから開けます。</p>
+    <button class="primary" id="helpClose">分かった、始める</button>
+  </div>
+</div>
+
+<section>
+  <h2><span class="step">1</span>希望Excel・写真を入れる</h2>
+  <p class="hint">みんなの希望が入ったExcel、またはシフト表のスクショ・写真をここにドロップ（タップで選択も可）。写真の読み取りにはインターネット接続が必要です。</p>
+  <div id="drop">
+    <div class="big">ここにExcel・写真をドラッグ＆ドロップ</div>
+    <div class="small">またはクリックしてファイルを選ぶ（.xlsx / .jpg / .png）</div>
+  </div>
+  <input type="file" id="file" accept=".xlsx,.xls,.csv,image/*" hidden>
+  <div class="status" id="fileStatus"></div>
+  <div id="ocrConfirm" style="display:none;margin-top:14px"></div>
+  <div class="row" style="margin-top:12px">
+    <button id="dlTemplate">入力用テンプレートをダウンロード</button>
+    <button id="demo">ダミーデータで試す</button>
+  </div>
+</section>
+
+<section>
+  <h2><span class="step">2</span>期間を確認する</h2>
+  <p class="hint">希望Excelを入れると、希望の日付に合わせて自動で設定します。違うときだけ変えてください。</p>
+  <div class="row">
+    <input type="month" id="month">
+    <span class="seg">
+      <button id="halfFirst">前半（1〜15日）</button>
+      <button id="halfSecond">後半（16日〜月末）</button>
+    </span>
+  </div>
+  <div class="row" style="margin-top:10px">
+    <label style="font-size:14px">追加の休日（あれば）</label>
+    <input type="text" id="holidays" placeholder="店舗の休業日など 例: 2027-01-02" style="flex:1;min-width:220px">
+  </div>
+  <div style="margin-top:12px">
+    <div style="font-size:14px;margin-bottom:6px">繁忙日にする曜日</div>
+    <div class="row" id="busyWeekdays"></div>
+  </div>
+  <div class="row" style="margin-top:10px">
+    <label style="font-size:14px">繁忙日にする特定の日</label>
+    <input type="text" id="busyDates" placeholder="例: 2026-12-24, 2026-12-25" style="flex:1;min-width:220px">
+  </div>
+  <div class="row" style="margin-top:10px">
+    <label style="font-size:14px">繁忙期間（セール等）</label>
+    <input type="date" id="specialFrom"><span>〜</span><input type="date" id="specialTo">
+    <span class="note">この期間は全部「繁忙日」の人数で計算します</span>
+  </div>
+  <p class="note" id="holidayNote">金・土・日・祝日は「金土日祝」の人数で計算します。祝日は自動で判定します。</p>
+  <div id="calendar" style="margin-top:12px"></div>
+</section>
+
+<section>
+  <details id="condDetails">
+    <summary>3. 条件（区分ごとの前提）— 普段はそのままでOK</summary>
+    <p class="hint" style="margin-top:8px">どの区分の人に補助がいるか、誰が教えられるか、朝中心・夜中心か、ピンチヒッターかを変更できます。</p>
+    <div style="overflow-x:auto"><table id="colorTable">
+      <thead><tr><th>色</th><th>前提条件</th></tr></thead><tbody></tbody>
+    </table></div>
+    <div style="margin-top:16px">
+      <div style="font-weight:600;font-size:15px">休憩の設定</div>
+      <p class="hint" style="margin:4px 0 8px">拘束時間が何時間以上なら、何分休憩を引くかを決めます。実働時間の計算に使います。</p>
+      <div id="breakList"></div>
+      <button id="addBreak">＋ 休憩ルールを追加</button>
+    </div>
+    <div class="row" style="margin-top:12px">
+      <button id="addCategory">＋ 区分を追加</button>
+      <span class="note">区分の名前・色・役割は自由に変えられます。Excelの「色」欄に区分名を書くと、その区分として読み込みます。</span>
+    </div>
+    <div style="margin-top:16px">
+      <div style="font-weight:600;font-size:15px">勤務の間隔のルール</div>
+      <p style="margin:8px 0 0">
+        <label class="chk"><input type="checkbox" id="maxStreakOn">
+        連続勤務は</label>
+        <input type="number" id="maxStreakDays" class="timein" min="1" max="31" step="1">
+        日までにする
+      </p>
+      <p style="margin:8px 0 0">
+        <label class="chk"><input type="checkbox" id="lastToMorningOn">
+        ラスト（22時以降まで）に入ったら、次の日の朝（9時半以前開始）には入れない</label>
+      </p>
+    </div>
+    <p style="margin:12px 0 0">
+      <label class="chk"><input type="checkbox" id="allowNoHope">
+      希望のない日にも入れる（不足を埋めるため。初期設定はオフ＝希望の中だけで組む）</label>
+    </p>
+  </details>
+</section>
+
+<section>
+  <details id="bandDetails">
+    <summary>4. 時間帯ごとの人数 — 普段はそのままでOK</summary>
+    <p class="hint" style="margin-top:8px">何時から何時まで何人にするかを変えられます。時間は数字で入力（例: 17.5）、人数は −／＋ で調整。時間帯の追加・削除もできます。変更は保存されます。</p>
+    <div class="row" style="margin:10px 0">
+      <label style="font-size:14px">店舗名（白）</label>
+      <input type="text" id="storeNameA" style="width:140px">
+      <span id="storeBWrap">
+        <label style="font-size:14px">店舗名（ピンク）</label>
+        <input type="text" id="storeNameB" style="width:140px">
+      </span>
+      <button id="toggleStoreB"></button>
+    </div>
+    <div id="bands"></div>
+  </details>
+</section>
+
+<section>
+  <details id="ngDetails">
+    <summary>5. 一緒にしない組み合わせ</summary>
+    <p class="hint" style="margin-top:8px">同じ店で時間が重ならないようにします。Excelを入れた後に選べます。組み合わせはこの端末に保存されます。</p>
+    <div class="row">
+      <select id="ngA"></select>
+      <span>と</span>
+      <select id="ngB"></select>
+      <button id="ngAdd">一緒にしない</button>
+    </div>
+    <div id="ngList" style="margin-top:10px"></div>
+  </details>
+</section>
+
+<section>
+  <details id="exDetails">
+    <summary>6. この人はここに入らない</summary>
+    <p class="hint" style="margin-top:8px">特定の人を、特定の店舗・時間帯に入れないようにします。Excelを入れた後に選べます。設定はこの端末に保存されます。</p>
+    <div class="row">
+      <select id="exPerson"></select>
+      <span>は</span>
+      <select id="exStore">
+        <option value="any">どちらの店舗も</option>
+        <option value="大阪">白い方の店舗</option>
+        <option value="桜">ピンクの方の店舗</option>
+      </select>
+      <select id="exSlot">
+        <option value="all">終日</option>
+        <option value="morning">朝（12時前開始）</option>
+        <option value="day">昼（12〜17時開始）</option>
+        <option value="evening">夕方以降（17時より後まで）</option>
+        <option value="last">ラスト（16時半以降開始）</option>
+      </select>
+      <span>に入らない</span>
+      <button id="exAdd">追加</button>
+    </div>
+    <div id="exList" style="margin-top:10px"></div>
+  </details>
+</section>
+
+<section>
+  <details id="roleDetails">
+    <summary>7. 持ち場（ホール／キッチンなど）</summary>
+    <p class="hint" style="margin-top:8px">居酒屋のホールとキッチンみたいに、2つの場所で役割が分かれる店用です。店舗名を「ホール」「キッチン」に変えて使ってください。人ごとに「メイン／サブ／入らない」を決めます。サブは、人数が足りない時だけ入る想定で、なるべく避けます。Excelを入れた後に選べます。</p>
+    <div class="row">
+      <select id="rolePerson"></select>
+      <span id="roleLabelA"></span>
+      <select id="roleA">
+        <option value="ok">入れる</option>
+        <option value="main">メイン</option>
+        <option value="sub">サブ</option>
+        <option value="no">入らない</option>
+      </select>
+      <span id="roleLabelB"></span>
+      <select id="roleB">
+        <option value="ok">入れる</option>
+        <option value="main">メイン</option>
+        <option value="sub">サブ</option>
+        <option value="no">入らない</option>
+      </select>
+      <button id="roleAdd">設定する</button>
+    </div>
+    <div id="roleList" style="margin-top:10px"></div>
+  </details>
+</section>
+
+<div class="row" style="justify-content:center">
+  <label style="font-size:14px">考える時間</label>
+  <select id="thinkTime">
+    <option value="3">3秒（速い）</option>
+    <option value="10" selected>10秒（おすすめ）</option>
+    <option value="30">30秒（不足を一番減らす）</option>
+    <option value="60">60秒（じっくり）</option>
+  </select>
+  <span class="note">長く考えるほど、不足が少ない案を探します</span>
+</div>
+<button class="primary" id="generate">シフトを作る</button>
+<div class="status" id="genStatus"></div>
+
+<section id="result">
+  <h2>結果</h2>
+  <div class="cards" id="summaryCards"></div>
+  <div id="warnings"></div>
+  <div class="tablewrap"><table id="resultTable"></table></div>
+  <h3 style="margin:18px 0 6px">数直線で確認（その日、誰が何時から何時まで入っているか）</h3>
+  <p class="note" style="margin:0 0 8px">バーが重なっている時間帯は人数が入っています。上の数字は30分ごとの人数（休憩中は数えません）で、最低人数に足りない所は赤くなります。バーの斜線部分が休憩のおすすめ時間で、同じ店舗で重なったり最低人数を割ったりしないよう自動でずらしています。</p>
+  <div class="row" id="timelineDays" style="margin-bottom:10px"></div>
+  <div id="timeline" style="overflow-x:auto"></div>
+  <div class="row" style="margin-top:14px">
+    <button id="dlXlsx">Excelでダウンロード</button>
+    <button id="dlCsv">CSVでダウンロード</button>
+    <button id="regen">別の案を作る</button>
+    <button id="clearLocks">ロックを全部外す</button>
+  </div>
+  <div class="status" id="resultStatus"></div>
+  <p class="note">休みの日は空白です。不足や新人の単独がある場合は上に赤く表示されます。<br>
+  <b>ここだけ残したい所はセルをクリック</b>するとロックされます（名前をクリックでその人の行全部、日付をクリックでその日全部）。
+  ロックした所はそのままで、「別の案を作る」で残りだけ組み直せます。</p>
+</section>
+
+</main>
+
+<script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js"></script>
+<script>// シフト作成ソルバー（ブラウザ内・焼きなまし法）
+// Python版 v4 のルールを移植: 色ごとの前提条件は settings.colors で変更可能
+"use strict";
+
+const PATTERNS = [
+  { store: "大阪", name: "朝",     start: 8,    end: 17   },
+  { store: "大阪", name: "朝短",   start: 8,    end: 12   },
+  { store: "大阪", name: "昼",     start: 12,   end: 17.5 },
+  { store: "大阪", name: "昼夕",   start: 13.5, end: 19   },
+  { store: "大阪", name: "ラスト", start: 17,   end: 22.5 },
+  { store: "大阪", name: "ラスト遅", start: 18, end: 22.5 },
+  { store: "大阪", name: "ラスト短", start: 19, end: 22.5 },
+  { store: "桜",   name: "朝",     start: 9.5,  end: 15   },
+  { store: "桜",   name: "昼",     start: 11,   end: 19   },
+  { store: "桜",   name: "夕",     start: 15,   end: 20   },
+  { store: "桜",   name: "ラスト", start: 16.5, end: 22   },
+  { store: "桜",   name: "ラスト遅", start: 17, end: 22   },
+];
+
+// 実際の希望でよく出る開始・終了の組み合わせも候補に入れる。
+// 決まったパターンだけだと、希望の時間に合う候補がなくて
+// 不足や希望カットが増えるため（画面には出ない内部の候補）。
+// 店の営業時間の外のパターンは、時間帯設定から自動で除外される。
+for (const store of ["大阪", "桜"]) {
+  for (const [start, end] of [
+    [8, 13], [8, 15], [8, 16], [9, 13], [9, 15], [9, 17],
+    [9.5, 15], [9.5, 17], [10, 15], [10, 17], [11, 17],
+    [12, 17], [12, 18], [12, 19], [13, 17.5], [13, 19],
+    [14, 19], [14, 22.5], [15, 19], [15, 22.5], [16, 22],
+    [16.5, 22.5], [17.5, 22.5],
+  ]) {
+    if (!PATTERNS.some((p) => p.store === store && p.start === start && p.end === end))
+      PATTERNS.push({ store, name: `${start}-${end}`, start, end });
+  }
+}
+
+const DEFAULT_BANDS = [
+  { store: "大阪", dayType: "weekday", start: 8,    end: 12,   min: 2, max: 4 },
+  { store: "大阪", dayType: "weekday", start: 12,   end: 17,   min: 3, max: 5 },
+  { store: "大阪", dayType: "weekday", start: 17,   end: 19,   min: 3, max: 6 },
+  { store: "大阪", dayType: "weekday", start: 19,   end: 22.5, min: 3, max: 3 },
+  { store: "大阪", dayType: "busy",    start: 8,    end: 12,   min: 3, max: 5 },
+  { store: "大阪", dayType: "busy",    start: 12,   end: 17,   min: 5, max: 7 },
+  { store: "大阪", dayType: "busy",    start: 17,   end: 19,   min: 4, max: 8 },
+  { store: "大阪", dayType: "busy",    start: 19,   end: 22.5, min: 4, max: 5, target: 5 },
+  { store: "桜",   dayType: "weekday", start: 9.5,  end: 15,   min: 1, max: 3 },
+  { store: "桜",   dayType: "weekday", start: 15,   end: 17,   min: 1, max: 3 },
+  { store: "桜",   dayType: "weekday", start: 17,   end: 22,   min: 1, max: 2 },
+  { store: "桜",   dayType: "busy",    start: 9.5,  end: 15,   min: 2, max: 4 },
+  { store: "桜",   dayType: "busy",    start: 15,   end: 17,   min: 2, max: 4 },
+  { store: "桜",   dayType: "busy",    start: 17,   end: 22,   min: 1, max: 2, target: 2 },
+];
+
+// 色ごとの前提条件（画面で変更可能）
+// needsHelp: 補助がいる（教えられる人が同じ時間帯に必要）
+// canTeach: 教えられる
+// morning: 朝中心（17時以降は希望を出した日だけ）
+// night: 夜中心（朝は希望を出した日だけ）
+// pinch: ピンチヒッター（足りない時だけ入る）
+const DEFAULT_COLOR_RULES = {
+  "社員":       { needsHelp: false, canTeach: true,  morning: false, night: false, pinch: true  },
+  "青":         { needsHelp: false, canTeach: true,  morning: true,  night: false, pinch: false },
+  "緑":         { needsHelp: false, canTeach: true,  morning: false, night: true,  pinch: false },
+  "オレンジ":   { needsHelp: true,  canTeach: false, morning: false, night: true,  pinch: false },
+  "ピンク新人": { needsHelp: true,  canTeach: false, morning: false, night: false, pinch: false },
+  "白":         { needsHelp: false, canTeach: false, morning: false, night: false, pinch: false },
+};
+
+const DEFAULT_BREAKS = [
+  { overHours: 9, breakMin: 60 },
+  { overHours: 6.75, breakMin: 45 },
+];
+function actualHours(p, breaks) {
+  const span = p.end - p.start;
+  const rules = (breaks && breaks.length ? breaks : DEFAULT_BREAKS)
+    .slice().sort((a, b) => b.overHours - a.overHours);
+  for (const r of rules) {
+    if (span >= r.overHours) return span - r.breakMin / 60;
+  }
+  return span;
+}
+
+function fmtTime(h) {
+  const hh = Math.floor(h), mm = Math.round((h - hh) * 60);
+  return mm ? `${hh}:${String(mm).padStart(2, "0")}` : `${hh}`;
+}
+
+// staff: [{name,color,targetDays,maxDays,under18,ng:Set,hopeOff:Set,hopeOn:Set,
+//          availFrom,availTo,maxWeeklyHours,maxPeriodHours,prevStreak}]
+// hopes: Map name -> Map dateStr -> {from,to}
+// dates: ["2027-01-01", ...], busy: [bool]
+// settings: {bands, colorRules}
+function solveShift(staff, hopes, dates, busy, settings, opts = {}) {
+  const bands = settings.singleStore ? settings.bands.filter((b) => b.store === "大阪") : settings.bands;
+  const rules = settings.colorRules;
+  const N = staff.length, D = dates.length;
+  const rand = opts.rand || Math.random;
+  const iterations = opts.iterations || 600000;
+
+  const ruleOf = (person) => rules[person.color] || {};
+
+  // 一緒にしない組み合わせ（名前のペア）と、固定（ロック）セル
+  const nameIndex = new Map(staff.map((p, i) => [p.name, i]));
+  const ngPairs = (settings.ngPairs || [])
+    .map(([a, b]) => [nameIndex.get(a), nameIndex.get(b)])
+    .filter(([a, b]) => a != null && b != null && a !== b);
+  const fixed = settings.fixed || {}; // "名前|日付" -> パターンindex（-1は空白で固定）
+  const isFixed = (i, d) => Object.prototype.hasOwnProperty.call(fixed, `${staff[i].name}|${dates[d]}`);
+
+  const bandsOfDay = dates.map((_, d) =>
+    bands.filter((b) => b.dayType === (typeof busy[d] === "string" ? busy[d] : busy[d] ? "busy" : "weekday")));
+  // 店ごとの営業時間（時間帯設定の一番早い開始〜一番遅い終了）。
+  // この外のパターンは候補にしないので、営業時間が違う店でも
+  // 時間帯設定を変えれば候補が自動で追随する。
+  const storeWindow = bandsOfDay.map((dayBands) => {
+    const win = {};
+    for (const b of dayBands) {
+      if (!win[b.store]) win[b.store] = { from: b.start, to: b.end };
+      else {
+        win[b.store].from = Math.min(win[b.store].from, b.start);
+        win[b.store].to = Math.max(win[b.store].to, b.end);
+      }
+    }
+    return win;
+  });
+
+  // 配置可能なパターンを事前計算
+  const allowed = []; // allowed[i][d] = [patternIdx...]
+  const hopeDates = []; // 希望を出した日付indexのSet
+  for (let i = 0; i < N; i++) {
+    const person = staff[i], rule = ruleOf(person);
+    const myHopes = hopes.get(person.name) || new Map();
+    const hset = new Set();
+    allowed.push([]);
+    for (let d = 0; d < D; d++) {
+      const date = dates[d];
+      const win = myHopes.get(date);
+      const hasHope = !!win || person.hopeOn.has(date);
+      if (hasHope) hset.add(d);
+      let list = [];
+      if (!person.ng.has(date)) {
+        // 希望が入っている日・時間帯の中だけで組む。
+        // 希望のない人は一切入れない（不足は不足として表示する）。
+        // settings.allowNoHope が true の時だけ、従来どおり
+        // 希望なしの人・ピンチヒッターを不足時に使える。
+        if (win || person.hopeOn.has(date) ||
+            (settings.allowNoHope && (myHopes.size === 0 || rule.pinch))) {
+          list = PATTERNS.map((p, pi) => pi).filter((pi) => {
+            const p = PATTERNS[pi];
+            if (settings.singleStore && p.store !== "大阪") return false;
+            const sw = storeWindow[d][p.store];
+            if (!sw || p.start < sw.from || p.end > sw.to) return false;
+            if (win && (p.start < win.from || p.end > win.to)) return false;
+            if (person.availFrom != null && p.start < person.availFrom) return false;
+            if (person.availTo != null && p.end > person.availTo) return false;
+            if (person.under18 && p.end > 22) return false;
+            if (actualHours(p, settings.breaks) > 8) return false;
+            const rp = (settings.rolePrefs || {})[person.name];
+            if (rp && rp[p.store] === "no") return false;
+            for (const ex of settings.exclusions || []) {
+              if (ex.name !== person.name) continue;
+              if (ex.store && ex.store !== "any" && ex.store !== p.store) continue;
+              const slot = ex.slot || "all";
+              if (slot === "all") return false;
+              if (slot === "morning" && p.start < 12) return false;
+              if (slot === "day" && p.start >= 12 && p.start < 17) return false;
+              if (slot === "evening" && p.end > 17) return false;
+              if (slot === "last" && p.start >= 16.5) return false;
+            }
+            if (rule.morning && p.end > 17 && !hasHope) return false;
+            if (rule.night && p.start < 12 && !hasHope) return false;
+            return true;
+          });
+        }
+      }
+      if (isFixed(i, d)) {
+        const pi = fixed[`${person.name}|${date}`];
+        list = pi >= 0 ? [pi] : [];
+      }
+      allowed[i].push(list);
+    }
+    hopeDates.push(hset);
+  }
+
+  // 公平さの目安日数
+  const nonPinch = staff.filter((p) => !ruleOf(p).pinch).length || 1;
+  let estSlots = 0;
+  for (let d = 0; d < D; d++) estSlots += busy[d] && busy[d] !== "weekday" ? 13 : 9;
+  const expectedDays = estSlots / nonPinch;
+
+  const assign = Array.from({ length: N }, () => new Array(D).fill(-1));
+
+  // その時刻に実際にいる人を数える（時間帯に少し重なるだけの人は数えない）
+  function countAt(d, band, t) {
+    let count = 0, teachers = 0, newcomers = 0;
+    for (let i = 0; i < N; i++) {
+      const pi = assign[i][d];
+      if (pi < 0) continue;
+      const p = PATTERNS[pi];
+      if (p.store !== band.store || p.start > t || p.end <= t) continue;
+      count++;
+      const r = ruleOf(staff[i]);
+      if (r.canTeach) teachers++;
+      if (r.needsHelp) newcomers++;
+    }
+    return { count, teachers, newcomers };
+  }
+
+  function costDay(d) {
+    let cost = 0;
+    for (const band of bandsOfDay[d]) {
+      let count = 0, teachers = 0, newcomers = 0;
+      for (let i = 0; i < N; i++) {
+        const pi = assign[i][d];
+        if (pi < 0) continue;
+        const p = PATTERNS[pi];
+        if (p.store !== band.store || p.start >= band.end || band.start >= p.end) continue;
+        count++;
+        const r = ruleOf(staff[i]);
+        if (r.canTeach) teachers++;
+        if (r.needsHelp) newcomers++;
+      }
+      // 不足は夜から削る（夜の不足ペナルティを一番軽く）
+      const w = band.end >= 22 ? 150 : band.end > 17 ? 200 : 300;
+      if (count < band.min) cost += (band.min - count) * w;
+      if (count > band.max) cost += (count - band.max) * 1000;
+      if (band.target && count < band.target) cost += (band.target - count) * 30;
+      if (count > 0 && teachers === 0) cost += 800;
+      if (newcomers > 0 && teachers === 0) cost += 2000;
+      // 時間帯の最初と最後にも最低人数がいること。
+      // （例: 桜17〜22時に11〜19時の人だけでは、19時以降が無人になる）
+      const edges = band.end - band.start > 0.5
+        ? [band.start, band.end - 0.5] : [band.start];
+      const firstStart = Math.min(...bandsOfDay[d]
+        .filter((b) => b.store === band.store).map((b) => b.start));
+      for (const t of edges) {
+        const e = countAt(d, band, t);
+        // 開店直後とラストは最低人数を強く守る。中間の境目は交代の瞬間なので弱め
+        const critical = (t === band.start && band.start === firstStart) ||
+          (t === band.end - 0.5 && band.end >= 22);
+        if (e.count < band.min)
+          cost += (band.min - e.count) * w * (critical ? 1 : 0.3);
+        // 0人は「夜から削る」の範囲外。店が無人になるので強く避ける
+        if (e.count === 0 && band.min > 0) cost += 1500;
+        if (e.count > 0 && e.teachers === 0) cost += 800;
+        if (e.newcomers > 0 && e.teachers === 0) cost += 2000;
+        // 最後の時刻は最高人数・目標人数も、実際に残っている人で数える
+        if (t === band.end - 0.5) {
+          if (e.count > band.max) cost += (e.count - band.max) * 1000;
+          if (band.target && e.count < band.target) cost += (band.target - e.count) * 30;
+          // 桜ラストに新人が残る日は2人（教えるため）
+          if (band.store === "桜" && band.end >= 22 && e.newcomers > 0 && e.count < 2)
+            cost += 2000;
+        }
+      }
+    }
+    // 一緒にしない組み合わせ: 同じ店で時間が重なったら強く避ける
+    for (const [a, b] of ngPairs) {
+      const pa = assign[a][d], pb = assign[b][d];
+      if (pa < 0 || pb < 0) continue;
+      const A = PATTERNS[pa], B = PATTERNS[pb];
+      if (A.store === B.store && A.start < B.end && B.start < A.end) cost += 5000;
+    }
+    return cost;
+  }
+
+  function costPerson(i) {
+    const person = staff[i], rule = ruleOf(person);
+    let cost = 0, days = 0, hours = 0;
+    const dayHours = new Array(D).fill(0);
+    for (let d = 0; d < D; d++) {
+      const pi = assign[i][d];
+      if (pi >= 0) {
+        days++;
+        dayHours[d] = actualHours(PATTERNS[pi], settings.breaks);
+        hours += dayHours[d];
+        if (person.hopeOff.has(dates[d])) cost += 40;
+        const rp2 = (settings.rolePrefs || {})[person.name];
+        if (rp2 && rp2[PATTERNS[pi].store] === "sub") cost += 80;
+        if (d + 1 < D && assign[i][d + 1] >= 0 &&
+            PATTERNS[pi].end >= 22 && PATTERNS[assign[i][d + 1]].start <= 9.5 &&
+            settings.lastToMorning !== false) cost += 5000;
+      } else if (hopeDates[i].has(d)) {
+        cost += 25; // 希望を削った
+      }
+    }
+    if (rule.pinch) {
+      cost += days * 350;
+    } else {
+      const target = person.targetDays != null ? person.targetDays : expectedDays;
+      cost += (days - target) * (days - target) * 20;
+    }
+    if (person.maxDays != null && days > person.maxDays) cost += (days - person.maxDays) * 500;
+    if (person.maxPeriodHours != null && hours > person.maxPeriodHours)
+      cost += (hours - person.maxPeriodHours) * 200;
+    // 連勤・週40時間・7日に1日休み
+    let streak = person.prevStreak || 0;
+    for (let d = 0; d < D; d++) {
+      streak = assign[i][d] >= 0 ? streak + 1 : 0;
+      const maxStreak = settings.maxStreakDays != null ? settings.maxStreakDays : 6;
+      if (settings.maxStreak !== false && streak > maxStreak)
+        cost += (streak - maxStreak) * 5000;
+      let week = 0;
+      for (let k = Math.max(0, d - 6); k <= d; k++) week += dayHours[k];
+      const cap = person.maxWeeklyHours != null ? Math.min(40, person.maxWeeklyHours) : 40;
+      if (week > cap) cost += (week - cap) * 300;
+    }
+    return cost;
+  }
+
+  // ロックされたセルを先に固定
+  for (let i = 0; i < N; i++) {
+    for (let d = 0; d < D; d++) {
+      if (isFixed(i, d)) assign[i][d] = fixed[`${staff[i].name}|${dates[d]}`];
+    }
+  }
+
+  // 初期解: 日ごとに不足が減る人を貪欲に追加
+  for (let d = 0; d < D; d++) {
+    for (let step = 0; step < N; step++) {
+      const base = costDay(d);
+      let best = null;
+      for (let i = 0; i < N; i++) {
+        if (assign[i][d] >= 0 || isFixed(i, d)) continue;
+        for (const pi of allowed[i][d]) {
+          assign[i][d] = pi;
+          const delta = costDay(d) - base + (costPerson(i) - 0) * 0.02;
+          assign[i][d] = -1;
+          if (delta < -1 && (!best || delta < best.delta)) best = { i, pi, delta };
+        }
+      }
+      if (!best) break;
+      assign[best.i][d] = best.pi;
+    }
+  }
+
+  let dayCosts = dates.map((_, d) => costDay(d));
+  let personCosts = staff.map((_, i) => costPerson(i));
+  let total = dayCosts.reduce((a, b) => a + b, 0) + personCosts.reduce((a, b) => a + b, 0);
+  let bestAssign = assign.map((row) => row.slice());
+  let bestTotal = total;
+
+  // 焼きなまし
+  for (let iter = 0; iter < iterations; iter++) {
+    const temp = 60 * Math.pow(0.001, iter / iterations) + 0.05;
+    const d = Math.floor(rand() * D);
+    const i = Math.floor(rand() * N);
+    if (isFixed(i, d)) continue;
+    const oldPi = assign[i][d];
+    const options = allowed[i][d];
+    const newPi = rand() < 0.25 || options.length === 0
+      ? -1
+      : options[Math.floor(rand() * options.length)];
+    if (newPi === oldPi) continue;
+    assign[i][d] = newPi;
+    const newDay = costDay(d), newPerson = costPerson(i);
+    const delta = (newDay - dayCosts[d]) + (newPerson - personCosts[i]);
+    if (delta <= 0 || rand() < Math.exp(-delta / temp)) {
+      dayCosts[d] = newDay;
+      personCosts[i] = newPerson;
+      total += delta;
+      if (total < bestTotal) {
+        bestTotal = total;
+        bestAssign = assign.map((row) => row.slice());
+      }
+    } else {
+      assign[i][d] = oldPi;
+    }
+  }
+
+  // 結果集計
+  for (let i = 0; i < N; i++) assign[i] = bestAssign[i];
+  const shortages = [];
+  for (let d = 0; d < D; d++) {
+    for (const band of bandsOfDay[d]) {
+      let count = 0, teachers = 0, newcomers = 0;
+      for (let i = 0; i < N; i++) {
+        const pi = assign[i][d];
+        if (pi < 0) continue;
+        const p = PATTERNS[pi];
+        if (p.store !== band.store || p.start >= band.end || band.start >= p.end) continue;
+        count++;
+        const r = ruleOf(staff[i]);
+        if (r.canTeach) teachers++;
+        if (r.needsHelp) newcomers++;
+      }
+      // 最初と最後の時刻の実人数でも不足を見る
+      const edges = band.end - band.start > 0.5
+        ? [band.start, band.end - 0.5] : [band.start];
+      let edgeShort = false;
+      const firstStart = Math.min(...bandsOfDay[d]
+        .filter((b) => b.store === band.store).map((b) => b.start));
+      for (const t of edges) {
+        const e = countAt(d, band, t);
+        const when = t === band.start
+          ? `${fmtTime(band.start)}の時点で` : `${fmtTime(band.end)}まで残る人が`;
+        const critical = (t === band.start && band.start === firstStart) ||
+          (t === band.end - 0.5 && band.end >= 22);
+        if (e.count < band.min && (critical || e.count === 0)) {
+          edgeShort = true;
+          shortages.push({ date: dates[d], store: band.store, start: band.start, end: band.end,
+                           count: e.count, min: band.min, note: when });
+        }
+        if (e.newcomers > 0 && e.teachers === 0)
+          shortages.push({ date: dates[d], store: band.store, start: band.start, end: band.end,
+                           count: e.count, min: band.min, note: when + "新人が単独" });
+        else if (e.count > 0 && e.teachers === 0)
+          shortages.push({ date: dates[d], store: band.store, start: band.start, end: band.end,
+                           count: e.count, min: band.min, note: when + "教えられる人がいない" });
+      }
+      if (!edgeShort && count < band.min)
+        shortages.push({ date: dates[d], store: band.store, start: band.start, end: band.end,
+                         count, min: band.min });
+    }
+  }
+  let ngViolations = 0;
+  for (let d = 0; d < D; d++) {
+    for (const [a, b] of ngPairs) {
+      const pa = assign[a][d], pb = assign[b][d];
+      if (pa < 0 || pb < 0) continue;
+      const A = PATTERNS[pa], B = PATTERNS[pb];
+      if (A.store === B.store && A.start < B.end && B.start < A.end) ngViolations++;
+    }
+  }
+  let cutHopes = 0, pinchDays = 0;
+  const perPerson = staff.map((person, i) => {
+    let days = 0, hours = 0;
+    for (let d = 0; d < D; d++) {
+      if (assign[i][d] >= 0) { days++; hours += actualHours(PATTERNS[assign[i][d]], settings.breaks); }
+      else if (hopeDates[i].has(d)) cutHopes++;
+    }
+    if (ruleOf(person).pinch) pinchDays += days;
+    return { days, hours: Math.round(hours * 100) / 100 };
+  });
+
+  return { assign, shortages, cutHopes, pinchDays, perPerson, ngViolations, cost: bestTotal };
+}
+
+if (typeof module !== "undefined") {
+  module.exports = { PATTERNS, DEFAULT_BANDS, DEFAULT_COLOR_RULES, DEFAULT_BREAKS, actualHours, fmtTime, solveShift };
+}
+</script>
+<script>
+"use strict";
+const $ = (id) => document.getElementById(id);
+const COLORS = ["社員", "青", "緑", "オレンジ", "ピンク新人", "白"];
+const RULE_LABELS = [
+  ["needsHelp", "補助がいる"],
+  ["canTeach", "教えられる"],
+  ["morning", "朝中心（17時以降は希望時のみ）"],
+  ["night", "夜中心（朝は希望時のみ）"],
+  ["pinch", "ピンチヒッター"],
+];
+
+// ---- 設定（保存される） ----
+let settings = {
+  colorRules: JSON.parse(JSON.stringify(DEFAULT_COLOR_RULES)),
+  bands: JSON.parse(JSON.stringify(DEFAULT_BANDS)),
+  month: "", half: "first", holidays: "", ngPairs: [],
+  storeNames: { "大阪": "大阪駅", "桜": "桜橋" },
+  busyWeekdays: [0, 5, 6], busyDates: "", specialFrom: "", specialTo: "", singleStore: false,
+  breaks: JSON.parse(JSON.stringify(DEFAULT_BREAKS)), exclusions: [],
+};
+try {
+  const saved = JSON.parse(localStorage.getItem("shiftAppSettings") || "null");
+  if (saved) settings = Object.assign(settings, saved);
+} catch (e) {}
+if (!settings.month) {
+  const now = new Date();
+  const next = new Date(now.getFullYear(), now.getMonth() + 1, 1);
+  settings.month = `${next.getFullYear()}-${String(next.getMonth() + 1).padStart(2, "0")}`;
+}
+function saveSettings() {
+  try { localStorage.setItem("shiftAppSettings", JSON.stringify(settings)); } catch (e) {}
+}
+const DEFAULT_CAT_HEX = { "社員": "#ffc7ff", "青": "#66fdff", "緑": "#92d051",
+  "オレンジ": "#ffc001", "ピンク新人": "#ff97cb", "白": "#e5e7eb" };
+if (!Array.isArray(settings.categories) || !settings.categories.length) {
+  settings.categories = COLORS.map((key) => ({
+    key, label: key, hex: DEFAULT_CAT_HEX[key] || "#e5e7eb",
+    rules: { ...(settings.colorRules[key] || {}) },
+  }));
+}
+const catOf = (key) => settings.categories.find((c) => c.key === key);
+const catLabel = (key) => (catOf(key) || {}).label || key;
+const catHex = (key) => (catOf(key) || {}).hex || "#e5e7eb";
+function ensureCategory(key) {
+  if (!key) key = "白";
+  if (!catOf(key)) {
+    settings.categories.push({ key, label: key, hex: "#e5e7eb", rules: {} });
+    saveSettings();
+    if (typeof renderColors === "function") renderColors();
+  }
+  return key;
+}
+const colorRulesMap = () => Object.fromEntries(
+  settings.categories.map((c) => [c.key, c.rules || {}]));
+const storeLabel = (key) => (settings.storeNames && settings.storeNames[key]) || key;
+if (!settings.bands.some((b) => b.dayType === "special")) {
+  for (const b of settings.bands.filter((b) => b.dayType === "busy"))
+    settings.bands.push({ ...b, dayType: "special" });
+}
+
+// ---- データ ----
+let staff = null;   // 名簿
+let hopes = null;   // Map name -> Map date -> {from,to}
+let lastResult = null, lastDates = null;
+const locks = new Map(); // "名前|日付" -> パターンindex（-1は空白でロック）
+
+function setStatus(el, msg, ok) {
+  el.textContent = msg;
+  el.className = "status " + (ok ? "ok" : "err");
+}
+
+// ---- 期間 ----
+$("month").value = settings.month;
+$("holidays").value = settings.holidays || "";
+function renderHalf() {
+  $("halfFirst").className = settings.half === "first" ? "on" : "";
+  $("halfSecond").className = settings.half === "second" ? "on" : "";
+}
+renderHalf();
+$("halfFirst").onclick = () => { settings.half = "first"; renderHalf(); saveSettings(); periodDates(); };
+$("halfSecond").onclick = () => { settings.half = "second"; renderHalf(); saveSettings(); periodDates(); };
+$("month").onchange = () => { settings.month = $("month").value; saveSettings(); periodDates(); };
+$("holidays").onchange = () => { settings.holidays = $("holidays").value; saveSettings(); periodDates(); };
+$("busyDates").value = settings.busyDates || "";
+$("busyDates").onchange = () => { settings.busyDates = $("busyDates").value; saveSettings(); periodDates(); };
+$("specialFrom").value = settings.specialFrom || "";
+$("specialTo").value = settings.specialTo || "";
+$("specialFrom").onchange = () => { settings.specialFrom = $("specialFrom").value; saveSettings(); periodDates(); };
+$("specialTo").onchange = () => { settings.specialTo = $("specialTo").value; saveSettings(); periodDates(); };
+["日", "月", "火", "水", "木", "金", "土"].forEach((label, dow) => {
+  const lab = document.createElement("label");
+  lab.className = "chk";
+  const cb = document.createElement("input");
+  cb.type = "checkbox";
+  cb.checked = (settings.busyWeekdays || [0, 5, 6]).includes(dow);
+  cb.onchange = () => {
+    const set = new Set(settings.busyWeekdays || [0, 5, 6]);
+    if (cb.checked) set.add(dow); else set.delete(dow);
+    settings.busyWeekdays = [...set].sort();
+    saveSettings(); periodDates();
+  };
+  lab.append(cb, document.createTextNode(label));
+  $("busyWeekdays").appendChild(lab);
+});
+
+// 日本の祝日（振替休日・国民の休日込み）を自動判定
+function jpHolidays(year) {
+  const fmt = (m, d) => `${year}-${String(m).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
+  const nthMonday = (m, n) => {
+    const first = new Date(year, m - 1, 1).getDay();
+    return 1 + ((8 - first) % 7) + (n - 1) * 7;
+  };
+  const equinox = (base) =>
+    Math.floor(base + 0.242194 * (year - 1980) - Math.floor((year - 1980) / 4));
+  const base = new Map([
+    [fmt(1, 1), "元日"], [fmt(1, nthMonday(1, 2)), "成人の日"],
+    [fmt(2, 11), "建国記念の日"], [fmt(2, 23), "天皇誕生日"],
+    [fmt(3, equinox(20.8431)), "春分の日"], [fmt(4, 29), "昭和の日"],
+    [fmt(5, 3), "憲法記念日"], [fmt(5, 4), "みどりの日"], [fmt(5, 5), "こどもの日"],
+    [fmt(7, nthMonday(7, 3)), "海の日"], [fmt(8, 11), "山の日"],
+    [fmt(9, nthMonday(9, 3)), "敬老の日"], [fmt(9, equinox(23.2488)), "秋分の日"],
+    [fmt(10, nthMonday(10, 2)), "スポーツの日"], [fmt(11, 3), "文化の日"],
+    [fmt(11, 23), "勤労感謝の日"],
+  ]);
+  const out = new Map(base);
+  const shift = (s, days) => {
+    const dt = new Date(s + "T00:00:00");
+    dt.setDate(dt.getDate() + days);
+    return `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, "0")}-${String(dt.getDate()).padStart(2, "0")}`;
+  };
+  for (const s of base.keys()) {
+    if (new Date(s + "T00:00:00").getDay() === 0) {
+      let sub = shift(s, 1);
+      while (out.has(sub)) sub = shift(sub, 1);
+      out.set(sub, "振替休日");
+    }
+  }
+  for (const s of [...out.keys()]) {
+    const mid = shift(s, 1);
+    if (!out.has(mid) && out.has(shift(s, 2)) &&
+        new Date(mid + "T00:00:00").getDay() !== 0) out.set(mid, "国民の休日");
+  }
+  return out;
+}
+
+function periodDates() {
+  const [y, m] = settings.month.split("-").map(Number);
+  const lastDay = new Date(y, m, 0).getDate();
+  const from = settings.half === "first" ? 1 : 16;
+  const to = settings.half === "first" ? 15 : lastDay;
+  const dates = [], busy = [], autoHolidays = [];
+  const jp = jpHolidays(y);
+  const extra = new Set((settings.holidays || "").split(/[,、\s]+/).filter(Boolean));
+  const busyDates = new Set((settings.busyDates || "").split(/[,、\s]+/).filter(Boolean));
+  const busyWd = settings.busyWeekdays || [0, 5, 6];
+  for (let d = from; d <= to; d++) {
+    const dt = new Date(y, m - 1, d);
+    const s = `${y}-${String(m).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
+    dates.push(s);
+    if (jp.has(s)) autoHolidays.push(`${m}/${d} ${jp.get(s)}`);
+    if (settings.specialFrom && settings.specialTo &&
+        s >= settings.specialFrom && s <= settings.specialTo) busy.push("busy");
+    else if (busyWd.includes(dt.getDay()) || jp.has(s) || extra.has(s) || busyDates.has(s))
+      busy.push("busy");
+    else busy.push("weekday");
+  }
+  const note = $("holidayNote");
+  if (note) note.textContent = "繁忙日に設定した曜日・祝日・指定日・繁忙期間は、全部「繁忙日」の人数で計算します。" +
+    (autoHolidays.length ? `この期間の祝日（自動判定）：${autoHolidays.join("、")}` : "この期間に祝日はありません。");
+  const cal = $("calendar");
+  if (cal) {
+    const dow = ["日", "月", "火", "水", "木", "金", "土"];
+    let html = `<div class="cal">` + dow.map((d, i) =>
+      `<div class="dow${i === 0 ? " sun" : i === 6 ? " sat" : ""}">${d}</div>`).join("");
+    const firstDow = new Date(y, m - 1, 1).getDay();
+    for (let i = 0; i < firstDow; i++) html += `<div class="dim"></div>`;
+    for (let d = 1; d <= lastDay; d++) {
+      const dt = new Date(y, m - 1, d);
+      const s = `${y}-${String(m).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
+      const hol = jp.get(s);
+      const cls = [dt.getDay() === 0 ? "sun" : dt.getDay() === 6 ? "sat" : "",
+        hol ? "hol" : "", d >= from && d <= to ? "sel" : "dim"].join(" ");
+      const dtype = d >= from && d <= to ? busy[d - from] : null;
+      const mark = dtype === "busy" && !hol ? `<span class="hname">繁忙日</span>` : "";
+      html += `<div class="${cls}">${d}${hol ? `<span class="hname">${hol}</span>` : ""}${mark}</div>`;
+    }
+    cal.innerHTML = html + "</div>" +
+      `<p class="note">枠で囲んだ期間を作成します。赤い日が祝日です。</p>`;
+  }
+  return { dates, busy };
+}
+
+periodDates();
+
+// ---- 条件テーブル ----
+function renderColors() {
+  const tbody = $("colorTable").querySelector("tbody");
+  tbody.innerHTML = "";
+  for (const cat of settings.categories) {
+    cat.rules = cat.rules || {};
+    const tr = document.createElement("tr");
+    const td1 = document.createElement("td");
+    td1.style.whiteSpace = "nowrap";
+    const colorIn = document.createElement("input");
+    colorIn.type = "color";
+    colorIn.value = cat.hex || "#e5e7eb";
+    colorIn.style.cssText = "width:38px;height:30px;border:0;background:none;vertical-align:middle";
+    colorIn.onchange = () => { cat.hex = colorIn.value; saveSettings(); };
+    const nameIn = document.createElement("input");
+    nameIn.type = "text";
+    nameIn.value = cat.label;
+    nameIn.style.cssText = "width:110px;font:inherit;padding:7px 8px;border:1px solid var(--line);border-radius:8px";
+    nameIn.onchange = () => { cat.label = nameIn.value.trim() || cat.key; saveSettings(); };
+    const del = document.createElement("button");
+    del.textContent = "削除";
+    del.onclick = () => {
+      if (settings.categories.length <= 1) return;
+      settings.categories = settings.categories.filter((c) => c !== cat);
+      saveSettings(); renderColors();
+    };
+    td1.append(colorIn, nameIn, del);
+    const td2 = document.createElement("td");
+    for (const [key, label] of RULE_LABELS) {
+      const lab = document.createElement("label");
+      lab.className = "chk";
+      const cb = document.createElement("input");
+      cb.type = "checkbox";
+      cb.checked = !!cat.rules[key];
+      cb.onchange = () => { cat.rules[key] = cb.checked; saveSettings(); };
+      lab.append(cb, document.createTextNode(label));
+      td2.appendChild(lab);
+    }
+    tr.append(td1, td2);
+    tbody.appendChild(tr);
+  }
+}
+renderColors();
+$("addCategory").onclick = () => {
+  let n = settings.categories.length + 1;
+  let key = `区分${n}`;
+  while (catOf(key)) key = `区分${++n}`;
+  settings.categories.push({ key, label: key, hex: "#bfdbfe", rules: {} });
+  saveSettings(); renderColors();
+};
+$("maxStreakOn").checked = settings.maxStreak !== false;
+$("maxStreakDays").value = settings.maxStreakDays != null ? settings.maxStreakDays : 6;
+$("maxStreakDays").disabled = settings.maxStreak === false;
+$("maxStreakOn").onchange = () => {
+  settings.maxStreak = $("maxStreakOn").checked;
+  $("maxStreakDays").disabled = !settings.maxStreak;
+  saveSettings();
+};
+$("maxStreakDays").onchange = () => {
+  settings.maxStreakDays = Math.max(1, Number($("maxStreakDays").value) || 6);
+  $("maxStreakDays").value = settings.maxStreakDays;
+  saveSettings();
+};
+$("lastToMorningOn").checked = settings.lastToMorning !== false;
+$("lastToMorningOn").onchange = () => {
+  settings.lastToMorning = $("lastToMorningOn").checked;
+  saveSettings();
+};
+$("allowNoHope").checked = !!settings.allowNoHope;
+$("allowNoHope").onchange = () => {
+  settings.allowNoHope = $("allowNoHope").checked;
+  saveSettings();
+};
+
+// ---- 人数テーブル ----
+function renderBands() {
+  const wrap = $("bands");
+  wrap.innerHTML = "";
+  const groups = [];
+  for (const store of settings.singleStore ? ["大阪"] : ["大阪", "桜"])
+    for (const [dayType, label] of [["weekday", "通常日"], ["busy", "繁忙日"]])
+      groups.push([store, dayType, `${storeLabel(store)}・${label}`]);
+  for (const [store, dayType, title] of groups) {
+    const h = document.createElement("div");
+    h.className = "bandgroup";
+    h.textContent = title;
+    wrap.appendChild(h);
+    const table = document.createElement("table");
+    table.innerHTML = "<thead><tr><th>何時から</th><th>何時まで</th><th>最低人数</th><th>最高人数</th><th></th></tr></thead>";
+    const tbody = document.createElement("tbody");
+    for (const band of settings.bands.filter((b) => b.store === store && b.dayType === dayType)) {
+      const tr = document.createElement("tr");
+      for (const key of ["start", "end"]) {
+        const td = document.createElement("td");
+        const inp = document.createElement("input");
+        inp.type = "number"; inp.step = "0.5"; inp.min = "0"; inp.max = "24";
+        inp.value = band[key]; inp.className = "timein";
+        inp.onchange = () => {
+          const v = Number(inp.value);
+          if (!isNaN(v) && v >= 0 && v <= 24) { band[key] = v; saveSettings(); }
+          inp.value = band[key];
+        };
+        td.appendChild(inp);
+        tr.appendChild(td);
+      }
+      for (const key of ["min", "max"]) {
+        const td = document.createElement("td");
+        const sp = document.createElement("span");
+        sp.className = "stepper";
+        const minus = document.createElement("button"); minus.textContent = "−";
+        const val = document.createElement("b"); val.textContent = band[key];
+        const plus = document.createElement("button"); plus.textContent = "＋";
+        minus.onclick = () => { band[key] = Math.max(0, band[key] - 1); val.textContent = band[key]; saveSettings(); };
+        plus.onclick = () => { band[key] = Math.min(15, band[key] + 1); val.textContent = band[key]; saveSettings(); };
+        sp.append(minus, val, plus);
+        td.appendChild(sp);
+        tr.appendChild(td);
+      }
+      const tdDel = document.createElement("td");
+      const del = document.createElement("button");
+      del.textContent = "消す";
+      del.onclick = () => {
+        settings.bands = settings.bands.filter((b) => b !== band);
+        saveSettings(); renderBands();
+      };
+      tdDel.appendChild(del);
+      tr.appendChild(tdDel);
+      tbody.appendChild(tr);
+    }
+    table.appendChild(tbody);
+    wrap.appendChild(table);
+    const add = document.createElement("button");
+    add.textContent = "＋ 時間帯を追加";
+    add.style.margin = "6px 0 14px";
+    add.onclick = () => {
+      settings.bands.push({ store, dayType, start: 17, end: 22.5, min: 1, max: 5 });
+      saveSettings(); renderBands();
+    };
+    wrap.appendChild(add);
+  }
+}
+renderBands();
+$("storeNameA").value = storeLabel("大阪");
+$("storeNameB").value = storeLabel("桜");
+$("storeNameA").onchange = () => {
+  settings.storeNames = settings.storeNames || {};
+  settings.storeNames["大阪"] = $("storeNameA").value.trim() || "大阪駅";
+  saveSettings(); renderBands();
+};
+function renderStoreToggle() {
+  $("storeBWrap").style.display = settings.singleStore ? "none" : "";
+  $("toggleStoreB").textContent = settings.singleStore
+    ? "2店舗目を戻す" : "2店舗目（ピンク）を削除して1店舗にする";
+}
+$("toggleStoreB").onclick = () => {
+  settings.singleStore = !settings.singleStore;
+  saveSettings(); renderStoreToggle(); renderBands();
+};
+renderStoreToggle();
+$("storeNameB").onchange = () => {
+  settings.storeNames = settings.storeNames || {};
+  settings.storeNames["桜"] = $("storeNameB").value.trim() || "桜橋";
+  saveSettings(); renderBands();
+};
+
+// ---- Excel読み取り ----
+function parseDateCell(v) {
+  if (v == null || v === "") return null;
+  if (v instanceof Date) {
+    return `${v.getFullYear()}-${String(v.getMonth() + 1).padStart(2, "0")}-${String(v.getDate()).padStart(2, "0")}`;
+  }
+  if (typeof v === "number") {
+    const d = XLSX.SSF.parse_date_code(v);
+    if (d) return `${d.y}-${String(d.m).padStart(2, "0")}-${String(d.d).padStart(2, "0")}`;
+    return null;
+  }
+  const s = String(v).trim().replace(/\//g, "-");
+  const m = s.match(/(\d{4})-(\d{1,2})-(\d{1,2})/);
+  if (m) return `${m[1]}-${m[2].padStart(2, "0")}-${m[3].padStart(2, "0")}`;
+  return null;
+}
+function parseTimeCell(v) {
+  if (v == null || v === "") return null;
+  if (typeof v === "number") return v < 1 ? Math.round(v * 24 * 100) / 100 : v;
+  const s = String(v).trim();
+  const m = s.match(/^(\d{1,2}):(\d{2})/);
+  if (m) return Number(m[1]) + Number(m[2]) / 60;
+  const n = Number(s);
+  return isNaN(n) ? null : n;
+}
+function splitDateList(v) {
+  return new Set(String(v || "").split(/[|;、\s]+/).map((s) => parseDateCell(s)).filter(Boolean));
+}
+function numOrNull(v) {
+  if (v == null || v === "") return null;
+  const n = Number(v);
+  return isNaN(n) ? null : n;
+}
+const HEADER_ALIASES = {
+  name: ["name", "名前", "氏名"], color: ["color", "色"],
+  date: ["date", "日付"], from: ["from", "開始", "開始時刻"], to: ["to", "終了", "終了時刻"],
+  store: ["store", "店舗"], day_type: ["day_type", "曜日区分"],
+  start: ["start"], end: ["end"], min: ["min", "最低人数"], max: ["max", "最高人数"], target: ["target", "目標人数"],
+};
+function normalizeRows(rows) {
+  return rows.map((row) => {
+    const out = {};
+    for (const [k, v] of Object.entries(row)) {
+      const key = String(k).trim();
+      let mapped = key;
+      for (const [canon, aliases] of Object.entries(HEADER_ALIASES)) {
+        if (aliases.includes(key)) { mapped = canon; break; }
+      }
+      out[mapped] = v;
+    }
+    return out;
+  });
+}
+
+// シフト表形式（名前の行 × 日付の列、開始・終了の2列1組）のシートを読む。
+// この形式がある場合はこちらを優先する（表を編集したらそのまま反映される）。
+function parseGridSheet(wb) {
+  const dayOf = (v) => {
+    if (typeof v === "number" && Number.isInteger(v) && v >= 1 && v <= 31) return v;
+    const m = String(v ?? "").trim().match(/^(\d{1,2})(日)?$/);
+    if (m && Number(m[1]) >= 1 && Number(m[1]) <= 31) return Number(m[1]);
+    return null;
+  };
+  const fmtDate = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  const colorOf = (rgb) => {
+    if (!rgb || rgb.length < 6) return "白";
+    const R = parseInt(rgb.slice(-6, -4), 16), G = parseInt(rgb.slice(-4, -2), 16),
+          B = parseInt(rgb.slice(-2), 16);
+    if (G > 180 && B > 180 && R < 180) return "青";
+    if (G > 140 && R < 200 && B < 140) return "緑";
+    if (R > 200 && G > 140 && B < 120) return "オレンジ";
+    if (R > 200 && B > 150) return "ピンク";
+    return "白";
+  };
+  const candidates = [];
+  for (const sheetName of wb.SheetNames) {
+    const ws = wb.Sheets[sheetName];
+    const aoa = XLSX.utils.sheet_to_json(ws, { header: 1, defval: null });
+    let headerRow = -1, dateCols = [], dates = [];
+    // 形式A: 日付セル（Excelの日付型・数式）が並ぶ行
+    for (let r = 0; r < Math.min(aoa.length, 12) && headerRow < 0; r++) {
+      const cols = [], ds = [];
+      (aoa[r] || []).forEach((v, c) => {
+        if (v instanceof Date && !isNaN(v)) { cols.push(c); ds.push(v); }
+      });
+      // 先頭列の開始日セルと次の列が同じ日付なら、先頭は見出し用なので除く
+      if (cols.length >= 6 && cols[0] === 0 && fmtDate(ds[0]) === fmtDate(ds[1])) {
+        cols.shift(); ds.shift();
+      }
+      // 末尾に同じ開始日が繰り返される表もあるので、連続しなくなったら切る
+      let cut = ds.length;
+      for (let i = 1; i < ds.length; i++) {
+        const diff = Math.round((ds[i] - ds[i - 1]) / 86400000);
+        if (diff !== 1) { cut = i; break; }
+      }
+      if (cut >= 5) {
+        headerRow = r; dateCols = cols.slice(0, cut);
+        dates = ds.slice(0, cut).map(fmtDate);
+      }
+    }
+    // 形式B: 「○○年○月」の文字＋日付の数字が並ぶ行
+    if (headerRow < 0) {
+      let year = null, month = null;
+      for (let r = 0; r < Math.min(aoa.length, 12) && !year; r++) {
+        for (const v of aoa[r] || []) {
+          const ym = String(v || "").match(/(\d{4})\s*年\s*(\d{1,2})\s*月/);
+          if (ym) { year = Number(ym[1]); month = Number(ym[2]); break; }
+        }
+      }
+      if (!year) continue;
+      for (let r = 0; r < Math.min(aoa.length, 12); r++) {
+        const cols = [], days = [];
+        (aoa[r] || []).forEach((v, c) => {
+          const d = dayOf(v); if (d != null) { cols.push(c); days.push(d); }
+        });
+        if (cols.length >= 5 && days.every((d, i) => i === 0 || d === days[i - 1] + 1 || d === 1)) {
+          headerRow = r; dateCols = cols;
+          let y = year, m = month, prev = 0;
+          dates = days.map((day) => {
+            if (day < prev) { m++; if (m > 12) { m = 1; y++; } }
+            prev = day;
+            return `${y}-${String(m).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
+          });
+          break;
+        }
+      }
+      if (headerRow < 0) continue;
+    }
+    // 名前の列: 日付列より左で、一番名前が入っている列
+    let nameCol = 0, bestCount = -1;
+    for (let c = 0; c < dateCols[0]; c++) {
+      let cnt = 0;
+      for (let r = headerRow + 1; r < aoa.length; r++)
+        if (String((aoa[r] || [])[c] || "").trim()) cnt++;
+      if (cnt > bestCount) { bestCount = cnt; nameCol = c; }
+    }
+    const rows = [];
+    let blankRun = 0;
+    for (let r = headerRow + 1; r < aoa.length; r++) {
+      const row = aoa[r] || [];
+      const name = String(row[nameCol] || "").replace(/[\s　]/g, "");
+      if (!name || name === "曜日" || /^\d+$/.test(name) || name.includes("#REF")) {
+        // 名簿が始まった後の空白・計算エリアで止める
+        if (rows.length >= 3 && ++blankRun >= 2) break;
+        if (name.includes("#REF") && rows.length >= 3) break;
+        continue;
+      }
+      if (["桜橋", "大阪駅", "大阪駅桜橋"].includes(name)) continue;
+      blankRun = 0;
+      const addr = XLSX.utils.encode_cell({ r, c: nameCol });
+      const rgb = ws[addr] && ws[addr].s && ws[addr].s.fgColor && ws[addr].s.fgColor.rgb;
+      const entries = [];
+      dateCols.forEach((c, di) => {
+        const from = parseTimeCell(row[c]), to = parseTimeCell(row[c + 1]);
+        if (from != null && to != null && from >= 0 && from < 24 && to > from && to <= 24)
+          entries.push({ date: dates[di], from, to });
+      });
+      rows.push({ name, color: colorOf(rgb), entries });
+    }
+    if (rows.length < 3) continue;
+    const firstBlue = rows.findIndex((p) => p.color === "青");
+    rows.forEach((p, i) => {
+      if (p.color === "ピンク") p.color = (firstBlue === -1 || i < firstBlue) ? "社員" : "ピンク新人";
+    });
+    const entryCount = rows.reduce((a, p) => a + p.entries.length, 0);
+    // シート選択: 「希望」を含む名前を優先し、次に新しい日付のシート
+    let score = entryCount;
+    if (sheetName.includes("希望")) score += 100000;
+    score += Number(dates[dates.length - 1].slice(0, 4)) * 1000;
+    candidates.push({ rows, score });
+  }
+  if (!candidates.length) return null;
+  candidates.sort((a, b) => b.score - a.score);
+  return candidates[0].rows;
+}
+
+function loadWorkbook(wb, fileName) {
+  let rosterRows = null, hopeRows = null, bandRows = null;
+  for (const sheetName of wb.SheetNames) {
+    const rows = normalizeRows(XLSX.utils.sheet_to_json(wb.Sheets[sheetName], { defval: null }));
+    if (!rows.length) continue;
+    const keys = Object.keys(rows[0]);
+    if (keys.includes("name") && keys.includes("color")) rosterRows = rows;
+    else if (keys.includes("name") && keys.includes("date")) hopeRows = rows;
+    else if (keys.includes("store") && keys.includes("min")) bandRows = rows;
+  }
+  const grid = parseGridSheet(wb);
+  if (!rosterRows && !hopeRows && !grid) {
+    throw new Error(`読み取れるシートが見つかりませんでした（シート: ${wb.SheetNames.join("、")}）。シフト表形式なら、上部に「○○年○月」と日付の数字が並んでいるか確認してください。`);
+  }
+  // 希望提出ファイルは、読み込み済みの名簿にその人の希望だけを反映する
+  if (fileName && fileName.includes("希望提出") && staff && staff.length && hopeRows) {
+    const byName = new Map();
+    for (const row of hopeRows) {
+      const name = String(row.name || "").replace(/[\s　]/g, "");
+      const date = parseDateCell(row.date);
+      const from = parseTimeCell(row.from), to = parseTimeCell(row.to);
+      if (!name || !date || from == null || to == null) continue;
+      if (!byName.has(name)) byName.set(name, new Map());
+      byName.get(name).set(date, { from, to });
+    }
+    let merged = 0;
+    for (const [name, m] of byName) {
+      if (!staff.some((p) => p.name === name)) {
+        staff.push({ name, color: "白", targetDays: null, maxDays: null, under18: false,
+          ng: new Set(), hopeOff: new Set(), hopeOn: new Set(), availFrom: null, availTo: null,
+          maxWeeklyHours: null, maxPeriodHours: null, prevStreak: 0 });
+      }
+      hopes.set(name, m);
+      merged += m.size;
+    }
+    renderNg();
+    setStatus($("fileStatus"),
+      `${[...byName.keys()].join("、")}さんの希望${merged}件を反映しました（名簿は${staff.length}人のまま）。`, true);
+    return;
+  }
+  hopes = new Map();
+  let hopeCount = 0;
+  for (const row of hopeRows || []) {
+    const name = String(row.name || "").trim();
+    const date = parseDateCell(row.date);
+    const from = parseTimeCell(row.from), to = parseTimeCell(row.to);
+    if (!name || !date || from == null || to == null) continue;
+    if (!hopes.has(name)) hopes.set(name, new Map());
+    hopes.get(name).set(date, { from, to });
+    hopeCount++;
+  }
+  staff = [];
+  const seen = new Set();
+  for (const row of rosterRows || []) {
+    const name = String(row.name || "").trim();
+    if (!name || seen.has(name)) continue;
+    seen.add(name);
+    let color = String(row.color || "白").trim();
+    if (color === "ピンク") color = "ピンク新人";
+    color = ensureCategory(color);
+    staff.push({
+      name, color,
+      targetDays: numOrNull(row.target_days), maxDays: numOrNull(row.max_days),
+      under18: ["1", "true", "はい"].includes(String(row.under18 || "").trim().toLowerCase()),
+      ng: splitDateList(row.ng_dates), hopeOff: splitDateList(row.hope_off_dates),
+      hopeOn: splitDateList(row.hope_on_dates),
+      availFrom: numOrNull(row.avail_from), availTo: numOrNull(row.avail_to),
+      maxWeeklyHours: numOrNull(row.max_weekly_hours),
+      maxPeriodHours: numOrNull(row.max_period_hours),
+      prevStreak: numOrNull(row.prev_streak) || 0,
+    });
+  }
+  // 名簿にない希望者は白として追加
+  let added = 0;
+  for (const name of hopes.keys()) {
+    if (!seen.has(name)) {
+      staff.push({ name, color: "白", targetDays: null, maxDays: null, under18: false,
+        ng: new Set(), hopeOff: new Set(), hopeOn: new Set(), availFrom: null, availTo: null,
+        maxWeeklyHours: null, maxPeriodHours: null, prevStreak: 0 });
+      added++;
+    }
+  }
+  // シフト表形式のシートがあれば、そちらを正とする
+  // （表から消した人は出力にも出ない）
+  let gridNote = "";
+  if (grid && grid.length) {
+    staff = grid.map((p) => ({
+      name: p.name, color: p.color, targetDays: null, maxDays: null, under18: false,
+      ng: new Set(), hopeOff: new Set(), hopeOn: new Set(), availFrom: null, availTo: null,
+      maxWeeklyHours: null, maxPeriodHours: null, prevStreak: 0,
+    }));
+    hopes = new Map();
+    hopeCount = 0;
+    for (const p of grid) {
+      const m = new Map();
+      for (const e of p.entries) { m.set(e.date, { from: e.from, to: e.to }); hopeCount++; }
+      hopes.set(p.name, m);
+    }
+    added = 0;
+    gridNote = "（シフト表シートを読みました）";
+  }
+  if (bandRows) {
+    const bands = [];
+    for (const row of bandRows) {
+      const store = String(row.store || "").trim();
+      const dayType = String(row.day_type || "").trim();
+      if (!store || !["weekday", "busy"].includes(dayType)) continue;
+      bands.push({ store, dayType, start: parseTimeCell(row.start), end: parseTimeCell(row.end),
+                   min: numOrNull(row.min) ?? 0, max: numOrNull(row.max) ?? 99,
+                   target: numOrNull(row.target) ?? undefined });
+    }
+    if (bands.length) { settings.bands = bands; renderBands(); saveSettings(); }
+  }
+  // 希望の日付から期間（月・前半/後半）を自動で合わせる
+  let periodText = "";
+  const monthCount = {}, halfCount = { first: 0, second: 0 };
+  for (const m of hopes.values()) {
+    for (const date of m.keys()) {
+      monthCount[date.slice(0, 7)] = (monthCount[date.slice(0, 7)] || 0) + 1;
+    }
+  }
+  const topMonth = Object.entries(monthCount).sort((a, b) => b[1] - a[1])[0];
+  if (topMonth) {
+    for (const m of hopes.values()) {
+      for (const date of m.keys()) {
+        if (date.startsWith(topMonth[0]))
+          halfCount[Number(date.slice(8)) <= 15 ? "first" : "second"]++;
+      }
+    }
+    settings.month = topMonth[0];
+    settings.half = halfCount.first >= halfCount.second ? "first" : "second";
+    $("month").value = settings.month;
+    renderHalf();
+    saveSettings();
+    periodDates();
+    periodText = `。期間は${settings.month.replace("-", "年")}月${settings.half === "first" ? "前半" : "後半"}に自動で合わせました`;
+  }
+  const byColor = {};
+  for (const p of staff) byColor[p.color] = (byColor[p.color] || 0) + 1;
+  const colorText = Object.entries(byColor).map(([c, n]) => `${c}${n}人`).join("・");
+  setStatus($("fileStatus"),
+    `${fileName} を読み込みました：${staff.length}人（${colorText}）、希望${hopeCount}件${gridNote}` +
+    (added ? `。名簿にない${added}人は「白」として追加しました` : "") + periodText, true);
+  settings.roster = staff.map((p) => ({ name: p.name, color: p.color }));
+  saveSettings();
+  locks.clear();
+  renderNg();
+}
+
+// ---- 写真・スクショの読み取り（OCR） ----
+let ocrRows = null;
+function loadTesseract() {
+  if (window.Tesseract) return Promise.resolve();
+  return new Promise((resolve, reject) => {
+    const s = document.createElement("script");
+    s.src = "https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js";
+    s.onload = resolve;
+    s.onerror = () => reject(new Error("OCRの読み込みに失敗しました。インターネット接続を確認してください。"));
+    document.head.appendChild(s);
+  });
+}
+function classifyPixel(r, g, b) {
+  if (g > 180 && b > 180 && r < 180) return "青";
+  if (g > 140 && r < 200 && b < 140) return "緑";
+  if (r > 200 && g > 140 && b < 120) return "オレンジ";
+  if (r > 200 && b > 150) return "ピンク";
+  return "白";
+}
+async function handleImage(file) {
+  setStatus($("fileStatus"), "写真を読み取っています…（少し時間がかかります）", true);
+  await loadTesseract();
+  const url = URL.createObjectURL(file);
+  const img = new Image();
+  await new Promise((res, rej) => { img.onload = res; img.onerror = rej; img.src = url; });
+  const canvas = document.createElement("canvas");
+  canvas.width = img.naturalWidth; canvas.height = img.naturalHeight;
+  const ctx = canvas.getContext("2d");
+  ctx.drawImage(img, 0, 0);
+  const worker = await Tesseract.createWorker(["jpn", "eng"]);
+  const { data } = await worker.recognize(file, {}, { blocks: true });
+  await worker.terminate();
+  URL.revokeObjectURL(url);
+  const words = [];
+  for (const b of data.blocks || []) for (const p of b.paragraphs || [])
+    for (const l of p.lines || []) for (const w of l.words || []) {
+      words.push({ text: w.text, cx: (w.bbox.x0 + w.bbox.x1) / 2, cy: (w.bbox.y0 + w.bbox.y1) / 2 });
+    }
+  const W = canvas.width, H = canvas.height, scale = H / 800;
+  // 日付ヘッダー（上部にある1〜31の数字）
+  const head = words.filter((w) => w.cy < H * 0.12 && /^\d{1,2}$/.test(w.text) &&
+    Number(w.text) >= 1 && Number(w.text) <= 31).sort((a, b) => a.cx - b.cx);
+  const headCols = [];
+  for (const w of head) {
+    if (!headCols.length || w.cx - headCols[headCols.length - 1].cx > 20 * scale)
+      headCols.push({ day: Number(w.text), cx: w.cx });
+  }
+  if (headCols.length < 5) throw new Error("写真から日付の列を見つけられませんでした。表全体が写ったスクショで試してください。");
+  const diffs = [];
+  for (let i = 1; i < headCols.length; i++) diffs.push(headCols[i].cx - headCols[i - 1].cx);
+  diffs.sort((a, b) => a - b);
+  const spacing = diffs[Math.floor(diffs.length / 2)];
+  const dateCols = [];
+  let day = headCols[0].day;
+  for (let cx = headCols[0].cx; cx < W - spacing * 0.8; cx += spacing) {
+    dateCols.push({ day, cx });
+    day = day >= 31 ? 1 : day + 1;
+    if (dateCols.length > 31) break;
+  }
+  const headerY = Math.max(...head.map((w) => w.cy));
+  // 行にまとめる
+  const tol = Math.max(6, 8 * scale);
+  const clusters = [];
+  for (const w of words.filter((w) => w.cy > headerY + 12 * scale).sort((a, b) => a.cy - b.cy)) {
+    const last = clusters[clusters.length - 1];
+    if (last && Math.abs(w.cy - last.cy) < tol) { last.items.push(w); }
+    else clusters.push({ cy: w.cy, items: [w] });
+  }
+  const roster = settings.roster || [];
+  const rows = [];
+  for (const c of clusters) {
+    const left = c.items.filter((w) => w.cx < dateCols[0].cx - spacing * 0.4)
+      .sort((a, b) => a.cx - b.cx).map((w) => w.text).join("")
+      .replace(/[^ぁ-んァ-ヶ一-龠ー]/g, "");
+    const entries = {};
+    for (const w of c.items) {
+      const m = w.text.replace(/[^0-9.]/g, "").match(/^\d{1,3}(\.\d+)?$/);
+      if (!m) continue;
+      let v = Number(m[0]);
+      if (v > 24 && v < 130) v -= 100; // 117.0 → 17.0 の読み違い補正
+      if (v < 0 || v > 24) continue;
+      let best = null;
+      dateCols.forEach((dc, di) => {
+        const dist = Math.abs(w.cx - dc.cx);
+        if (!best || dist < best.dist) best = { di, dist, dc };
+      });
+      if (!best || best.dist > spacing * 0.55) continue;
+      entries[best.di] = entries[best.di] || {};
+      if (w.cx < best.dc.cx) entries[best.di].from = v;
+      else entries[best.di].to = v;
+    }
+    const pairs = Object.entries(entries)
+      .filter(([, e]) => e.from != null && e.to != null)
+      .map(([di, e]) => ({ dayIndex: Number(di), from: e.from, to: e.to }));
+    if (!left && !pairs.length) continue;
+    if (/^[月火水木金土日曜]+$/.test(left)) continue;
+    let color = "白";
+    try {
+      const px = ctx.getImageData(Math.min(12, W - 1), Math.min(H - 1, Math.max(0, Math.round(c.cy))), 1, 1).data;
+      color = classifyPixel(px[0], px[1], px[2]);
+    } catch (e) {}
+    rows.push({ name: left, color, pairs });
+  }
+  const firstBlue = rows.findIndex((r) => r.color === "青");
+  rows.forEach((r, i) => {
+    if (r.color === "ピンク") r.color = (firstBlue === -1 || i < firstBlue) ? "社員" : "ピンク新人";
+    // 前にExcelで読み込んだ名簿があれば、行の順番で名前・色を当てる
+    if (roster[i] && Math.abs(roster.length - rows.length) <= 2) {
+      r.name = roster[i].name;
+      r.color = roster[i].color;
+    }
+    if (!r.name) r.name = `（名前不明${i + 1}）`;
+  });
+  ocrRows = { rows, dateCols, startDay: dateCols[0].day };
+  renderOcrConfirm(file.name);
+}
+function renderOcrConfirm(fileName) {
+  const box = $("ocrConfirm");
+  box.style.display = "block";
+  const totalPairs = ocrRows.rows.reduce((a, r) => a + r.pairs.length, 0);
+  box.innerHTML = `<p class="hint"><b>写真から読み取った内容を確認してください。</b>
+    ${ocrRows.rows.length}人・希望${totalPairs}件。名前や色が違う所は直してから「この内容で使う」を押してください。</p>
+    <p class="row"><label>最初の日付 <input type="date" id="ocrStart"></label>
+    <button class="primary" id="ocrApply" style="width:auto;padding:10px 22px">この内容で使う</button></p>
+    <div class="tablewrap"><table><thead><tr><th>名前</th><th>色</th><th>希望の件数</th></tr></thead>
+    <tbody>${ocrRows.rows.map((r, i) => `<tr>
+      <td><input value="${r.name}" data-ocr-name="${i}" style="width:140px"></td>
+      <td><select data-ocr-color="${i}">${settings.categories.map((c) => c.key).map((c) =>
+        `<option${c === r.color ? " selected" : ""}>${c}</option>`).join("")}</select></td>
+      <td>${r.pairs.length}件</td></tr>`).join("")}</tbody></table></div>`;
+  const [y, m] = settings.month.split("-").map(Number);
+  $("ocrStart").value = `${y}-${String(m).padStart(2, "0")}-${String(ocrRows.startDay).padStart(2, "0")}`;
+  $("ocrApply").onclick = () => {
+    const start = new Date($("ocrStart").value + "T00:00:00");
+    staff = [];
+    hopes = new Map();
+    let hopeCount = 0;
+    ocrRows.rows.forEach((r, i) => {
+      const name = document.querySelector(`[data-ocr-name="${i}"]`).value.trim();
+      const color = document.querySelector(`[data-ocr-color="${i}"]`).value;
+      if (!name) return;
+      staff.push({ name, color, targetDays: null, maxDays: null, under18: false,
+        ng: new Set(), hopeOff: new Set(), hopeOn: new Set(), availFrom: null, availTo: null,
+        maxWeeklyHours: null, maxPeriodHours: null, prevStreak: 0 });
+      const map = new Map();
+      for (const p of r.pairs) {
+        const d = new Date(start);
+        d.setDate(d.getDate() + p.dayIndex);
+        const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+        map.set(key, { from: p.from, to: p.to });
+        hopeCount++;
+      }
+      hopes.set(name, map);
+    });
+    settings.roster = staff.map((p) => ({ name: p.name, color: p.color }));
+    // 期間を希望に合わせる
+    const allDates = [...hopes.values()].flatMap((m) => [...m.keys()]).sort();
+    if (allDates.length) {
+      settings.month = allDates[Math.floor(allDates.length / 2)].slice(0, 7);
+      const first = allDates.filter((d) => d.startsWith(settings.month) && Number(d.slice(8)) <= 15).length;
+      const second = allDates.filter((d) => d.startsWith(settings.month) && Number(d.slice(8)) > 15).length;
+      settings.half = first >= second ? "first" : "second";
+      $("month").value = settings.month;
+      renderHalf();
+      periodDates();
+    }
+    saveSettings();
+    locks.clear();
+    renderNg();
+    box.style.display = "none";
+    setStatus($("fileStatus"),
+      `${fileName} を読み込みました：${staff.length}人、希望${hopeCount}件`, true);
+  };
+  setStatus($("fileStatus"), "写真を読み取りました。下の確認表を見てください。", true);
+  box.scrollIntoView({ behavior: "smooth" });
+}
+
+async function handleFile(file) {
+  try {
+    if (file.type && file.type.startsWith("image/")) {
+      await handleImage(file);
+      return;
+    }
+    const buf = await file.arrayBuffer();
+    const wb = XLSX.read(new Uint8Array(buf), { type: "array", cellDates: true, cellStyles: true });
+    loadWorkbook(wb, file.name);
+  } catch (e) {
+    setStatus($("fileStatus"), "読み込めませんでした：" + e.message, false);
+  }
+}
+const drop = $("drop");
+drop.onclick = () => $("file").click();
+$("file").onchange = (e) => { if (e.target.files[0]) handleFile(e.target.files[0]); };
+for (const ev of ["dragover", "dragenter"]) {
+  drop.addEventListener(ev, (e) => { e.preventDefault(); drop.classList.add("over"); });
+}
+for (const ev of ["dragleave", "drop"]) {
+  drop.addEventListener(ev, (e) => { e.preventDefault(); drop.classList.remove("over"); });
+}
+drop.addEventListener("drop", (e) => {
+  const f = e.dataTransfer.files[0];
+  if (f) handleFile(f);
+});
+
+// ---- テンプレート / ダミー ----
+function dummyStaff() {
+  const comp = [["社員", 2], ["青", 16], ["緑", 10], ["オレンジ", 8], ["ピンク新人", 2]];
+  const out = [];
+  for (const [color, n] of comp) {
+    for (let k = 1; k <= n; k++) {
+      out.push({ name: `${color}${String(k).padStart(2, "0")}`, color, targetDays: null,
+        maxDays: null, under18: false, ng: new Set(), hopeOff: new Set(), hopeOn: new Set(),
+        availFrom: null, availTo: null, maxWeeklyHours: null, maxPeriodHours: null, prevStreak: 0 });
+    }
+  }
+  return out;
+}
+$("dlTemplate").onclick = () => {
+  const wb = XLSX.utils.book_new();
+  const roster = (staff || dummyStaff()).map((p) => ({ name: p.name, color: p.color }));
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(roster), "名簿・希望");
+  const { dates } = periodDates();
+  const examples = [
+    { name: roster[2] ? roster[2].name : "青01", date: dates[0], from: 8, to: 17, "メモ": "例: この時間帯の中で配置" },
+    { name: roster[18] ? roster[18].name : "緑01", date: dates[0], from: 12, to: 22.5, "メモ": "例" },
+  ];
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(examples), "希望（日付ごと）");
+  const bandRows = settings.bands.map((b) => ({ store: b.store, day_type: b.dayType,
+    start: b.start, end: b.end, min: b.min, max: b.max, target: b.target ?? "" }));
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(bandRows), "時間帯別人数");
+  XLSX.writeFile(wb, "シフト入力テンプレート.xlsx");
+};
+$("demo").onclick = () => {
+  staff = dummyStaff();
+  hopes = new Map();
+  const { dates } = periodDates();
+  for (const p of staff) {
+    if (p.color === "社員") continue;
+    const m = new Map();
+    for (const date of dates) {
+      if (Math.random() < 0.45) {
+        let from, to;
+        if (p.color === "青") { from = 8; to = Math.random() < 0.15 ? 22.5 : 17; }
+        else if (p.color === "ピンク新人") { from = Math.random() < 0.5 ? 9.5 : 12; to = 22; }
+        else { from = Math.random() < 0.1 ? 8 : 12; to = 22.5; }
+        m.set(date, { from, to });
+      }
+    }
+    hopes.set(p.name, m);
+  }
+  locks.clear();
+  renderNg();
+  setStatus($("fileStatus"), "ダミーデータ（38人）を用意しました。「シフトを作る」を押してください。", true);
+};
+
+// ---- 休憩の設定 ----
+function renderBreaks() {
+  const box = $("breakList");
+  box.innerHTML = "";
+  (settings.breaks || []).forEach((rule, idx) => {
+    const row = document.createElement("div");
+    row.className = "row";
+    row.style.marginBottom = "8px";
+    const over = document.createElement("input");
+    over.type = "number"; over.step = "0.25"; over.min = "0"; over.value = rule.overHours;
+    over.className = "timein";
+    over.onchange = () => { rule.overHours = Number(over.value) || 0; saveSettings(); };
+    const mins = document.createElement("input");
+    mins.type = "number"; mins.step = "5"; mins.min = "0"; mins.value = rule.breakMin;
+    mins.className = "timein";
+    mins.onchange = () => { rule.breakMin = Number(mins.value) || 0; saveSettings(); };
+    const del = document.createElement("button");
+    del.textContent = "削除";
+    del.onclick = () => { settings.breaks.splice(idx, 1); saveSettings(); renderBreaks(); };
+    row.append(document.createTextNode("拘束"), over,
+      document.createTextNode("時間以上で休憩"), mins,
+      document.createTextNode("分"), del);
+    box.appendChild(row);
+  });
+}
+renderBreaks();
+$("addBreak").onclick = () => {
+  settings.breaks = settings.breaks || [];
+  settings.breaks.push({ overHours: 6, breakMin: 45 });
+  saveSettings(); renderBreaks();
+};
+
+// ---- この人はここに入らない ----
+const SLOT_LABELS = { all: "終日", morning: "朝", day: "昼", evening: "夕方以降", last: "ラスト" };
+function renderExclusions() {
+  const names = staff ? staff.map((p) => p.name) : [];
+  const sel = $("exPerson");
+  const cur = sel.value;
+  sel.innerHTML = names.map((n) => `<option>${n}</option>`).join("");
+  if (names.includes(cur)) sel.value = cur;
+  $("exStore").options[1].textContent = storeLabel("大阪");
+  $("exStore").options[2].textContent = storeLabel("桜");
+  const list = $("exList");
+  list.innerHTML = "";
+  (settings.exclusions || []).forEach((ex, idx) => {
+    const span = document.createElement("span");
+    span.className = "ngitem";
+    const storeText = ex.store === "any" ? "どちらの店舗も" : storeLabel(ex.store);
+    span.append(document.createTextNode(
+      `${ex.name} は ${storeText}・${SLOT_LABELS[ex.slot] || ex.slot} に入らない`));
+    const del = document.createElement("button");
+    del.textContent = "✕";
+    del.onclick = () => { settings.exclusions.splice(idx, 1); saveSettings(); renderExclusions(); };
+    span.appendChild(del);
+    list.appendChild(span);
+  });
+}
+$("exAdd").onclick = () => {
+  const name = $("exPerson").value;
+  if (!name) return;
+  settings.exclusions = settings.exclusions || [];
+  const item = { name, store: $("exStore").value, slot: $("exSlot").value };
+  if (!settings.exclusions.some((e) =>
+      e.name === item.name && e.store === item.store && e.slot === item.slot))
+    settings.exclusions.push(item);
+  saveSettings(); renderExclusions();
+};
+
+// ---- 持ち場 ----
+const ROLE_LABELS = { ok: "入れる", main: "メイン", sub: "サブ", no: "入らない" };
+function renderRoles() {
+  const names = staff ? staff.map((p) => p.name) : [];
+  const sel = $("rolePerson");
+  const cur = sel.value;
+  sel.innerHTML = names.map((n) => `<option>${n}</option>`).join("");
+  if (names.includes(cur)) sel.value = cur;
+  $("roleLabelA").textContent = storeLabel("大阪") + "：";
+  $("roleLabelB").textContent = storeLabel("桜") + "：";
+  const list = $("roleList");
+  list.innerHTML = "";
+  Object.entries(settings.rolePrefs || {}).forEach(([name, rp]) => {
+    const span = document.createElement("span");
+    span.className = "ngitem";
+    span.append(document.createTextNode(
+      `${name}：${storeLabel("大阪")} ${ROLE_LABELS[rp["大阪"]] || "入れる"}／${storeLabel("桜")} ${ROLE_LABELS[rp["桜"]] || "入れる"}`));
+    const del = document.createElement("button");
+    del.textContent = "✕";
+    del.onclick = () => { delete settings.rolePrefs[name]; saveSettings(); renderRoles(); };
+    span.appendChild(del);
+    list.appendChild(span);
+  });
+}
+$("roleAdd").onclick = () => {
+  const name = $("rolePerson").value;
+  if (!name) return;
+  settings.rolePrefs = settings.rolePrefs || {};
+  settings.rolePrefs[name] = { "大阪": $("roleA").value, "桜": $("roleB").value };
+  saveSettings(); renderRoles();
+};
+
+// ---- 一緒にしない組み合わせ ----
+function renderNg() {
+  const names = staff ? staff.map((p) => p.name) : [];
+  for (const id of ["ngA", "ngB"]) {
+    const sel = $(id);
+    const cur = sel.value;
+    sel.innerHTML = names.map((n) => `<option>${n}</option>`).join("");
+    if (names.includes(cur)) sel.value = cur;
+  }
+  if (names.length > 1 && $("ngA").value === $("ngB").value) $("ngB").selectedIndex = 1;
+  const list = $("ngList");
+  list.innerHTML = "";
+  (settings.ngPairs || []).forEach(([a, b], idx) => {
+    const span = document.createElement("span");
+    span.className = "ngitem";
+    span.append(document.createTextNode(`${a} × ${b}`));
+    const del = document.createElement("button");
+    del.textContent = "✕";
+    del.title = "この組み合わせを消す";
+    del.onclick = () => { settings.ngPairs.splice(idx, 1); saveSettings(); renderNg(); };
+    span.appendChild(del);
+    list.appendChild(span);
+  });
+}
+const _renderNgBase = renderNg;
+renderNg = function () { _renderNgBase(); renderExclusions(); renderRoles(); };
+$("ngAdd").onclick = () => {
+  const a = $("ngA").value, b = $("ngB").value;
+  if (!a || !b || a === b) return;
+  settings.ngPairs = settings.ngPairs || [];
+  if (!settings.ngPairs.some(([x, y]) => (x === a && y === b) || (x === b && y === a))) {
+    settings.ngPairs.push([a, b]);
+    saveSettings();
+  }
+  renderNg();
+};
+renderNg();
+
+// ---- 生成 ----
+function generate() {
+  if (!staff || !staff.length) {
+    setStatus($("genStatus"), "先に希望Excelを入れるか、「ダミーデータで試す」を押してください。", false);
+    return;
+  }
+  const btn = $("generate");
+  btn.disabled = true;
+  const budgetMs = (Number($("thinkTime").value) || 10) * 1000;
+  const started = Date.now();
+  const { dates, busy } = periodDates();
+  lastDates = dates;
+  let best = null, tries = 0;
+  const score = (r) => r.shortages.length * 100000 + r.cost;
+  const step = () => {
+    try {
+      const result = solveShift(staff, hopes || new Map(), dates, busy,
+        { bands: settings.bands, colorRules: colorRulesMap(),
+          allowNoHope: !!settings.allowNoHope, singleStore: !!settings.singleStore,
+          maxStreak: settings.maxStreak !== false,
+          maxStreakDays: settings.maxStreakDays != null ? settings.maxStreakDays : 6,
+          lastToMorning: settings.lastToMorning !== false,
+          ngPairs: settings.ngPairs || [], breaks: settings.breaks, exclusions: settings.exclusions || [], rolePrefs: settings.rolePrefs || {},
+          fixed: Object.fromEntries(locks) },
+        { iterations: 250000 });
+      tries++;
+      if (!best || score(result) < score(best)) best = result;
+      const remain = Math.max(0, Math.ceil((budgetMs - (Date.now() - started)) / 1000));
+      btn.textContent = `考え中… ${tries}案目（不足${best.shortages.length}件が最少）残り約${remain}秒`;
+      if (Date.now() - started < budgetMs) { setTimeout(step, 10); return; }
+      lastResult = best;
+      renderResult(dates, busy);
+      setStatus($("genStatus"),
+        `${tries}案を比べて、不足が一番少ない案（不足${best.shortages.length}件）を選びました。`, true);
+      try { $("result").scrollIntoView({ behavior: "smooth" }); } catch (e) {}
+    } catch (e) {
+      setStatus($("genStatus"), "作れませんでした：" + e.message, false);
+    } finally {
+      if (Date.now() - started >= budgetMs) {
+        btn.disabled = false;
+        btn.textContent = "シフトを作る";
+      }
+    }
+  };
+  btn.textContent = "考え中…";
+  setTimeout(step, 30);
+}
+$("helpBtn").onclick = () => $("helpModal").classList.add("open");
+$("helpClose").onclick = () => {
+  $("helpModal").classList.remove("open");
+  try { localStorage.setItem("shiftAppHelpSeen", "1"); } catch (e) {}
+};
+$("helpModal").onclick = (e) => { if (e.target === $("helpModal")) $("helpClose").onclick(); };
+try { if (!localStorage.getItem("shiftAppHelpSeen")) $("helpModal").classList.add("open"); } catch (e) {}
+$("generate").onclick = generate;
+$("regen").onclick = generate;
+
+function cellText(pi) {
+  if (pi < 0) return "";
+  const p = PATTERNS[pi];
+  return `${storeLabel(p.store)}${fmtTime(p.start)}-${fmtTime(p.end)}`;
+}
+function renderResult(dates, busy) {
+  const r = lastResult;
+  $("result").style.display = "block";
+  const cards = [
+    { num: r.shortages.length, lbl: "不足・問題のある時間帯", bad: r.shortages.length > 0 },
+    { num: r.cutHopes, lbl: "削った希望（件）", bad: false },
+    { num: r.pinchDays, lbl: "ピンチヒッター使用（人日）", bad: false },
+  ];
+  if ((settings.ngPairs || []).length)
+    cards.push({ num: r.ngViolations || 0, lbl: "一緒にしない組み合わせ違反", bad: (r.ngViolations || 0) > 0 });
+  $("regen").textContent = locks.size ? `ロック以外を組み直す（${locks.size}セル固定中）` : "別の案を作る";
+  setStatus($("resultStatus"), locks.size
+    ? `🔒 ${locks.size}セルをロック中です。黄色いセルが固定されています。`
+    : "ロック中のセルはありません。セルをクリックするとロックできます。", true);
+  $("summaryCards").innerHTML = cards.map((c) =>
+    `<div class="card${c.bad ? " bad" : ""}"><div class="num">${c.num}</div><div class="lbl">${c.lbl}</div></div>`).join("");
+  $("warnings").innerHTML = r.shortages.length
+    ? `<div class="warnlist">${r.shortages.map((s) =>
+        `${s.date} ${s.store} ${fmtTime(s.start)}〜${fmtTime(s.end)}：${s.count}人（最低${s.min}人）${s.note ? "／" + s.note : ""}`
+      ).join("<br>")}</div>`
+    : "";
+  const dow = ["日", "月", "火", "水", "木", "金", "土"];
+  const shortageByDate = {};
+  for (const sh of r.shortages) shortageByDate[sh.date] = (shortageByDate[sh.date] || 0) + 1;
+  let html = "<thead><tr><th>名前</th><th>色</th>" + dates.map((date, d) => {
+    const dt = new Date(date + "T00:00:00");
+    const sh = shortageByDate[date] || 0;
+    return `<th class="date${busy[d] !== "weekday" ? " busy" : ""}${sh ? " shortage" : ""}" data-date="${date}" title="${sh ? `不足${sh}件。` : ""}クリックでこの日全部をロック">${Number(date.slice(8))}日(${dow[dt.getDay()]})${sh ? `<br>⚠不足${sh}` : ""}</th>`;
+  }).join("") + "<th>日数</th><th>時間</th></tr></thead><tbody>";
+  staff.forEach((p, i) => {
+    html += `<tr><td class="name" data-name="${p.name}" title="クリックでこの人の行全部をロック">${p.name}</td><td><span class="chip" style="background:${catHex(p.color)}">${catLabel(p.color)}</span></td>` +
+      dates.map((date, d) => {
+        const locked = locks.has(`${p.name}|${date}`);
+        return `<td class="cell${locked ? " locked" : ""}${shortageByDate[date] ? " shortagecol" : ""}" data-name="${p.name}" data-date="${date}" title="クリックでロック">${cellText(r.assign[i][d])}${locked ? " 🔒" : ""}</td>`;
+      }).join("") +
+      `<td>${r.perPerson[i].days}</td><td>${r.perPerson[i].hours}</td></tr>`;
+  });
+  // 一番下に不足のまとめ行（その日・どこ・何時から何時・あと何人）
+  html += `<tr class="shortagerow"><td class="name">不足</td><td></td>` +
+    dates.map((date) => {
+      const byBand = {};
+      for (const sh of r.shortages.filter((x) => x.date === date)) {
+        const key = `${sh.store}|${sh.start}|${sh.end}`;
+        if (!byBand[key] || sh.count < byBand[key].count) byBand[key] = sh;
+      }
+      const list = Object.values(byBand);
+      if (!list.length) return "<td></td>";
+      return "<td>" + list.map((sh) =>
+        `${storeLabel(sh.store)} ${fmtTime(sh.start)}〜${fmtTime(sh.end)}<br>` +
+        `${sh.count}人／最低${sh.min}人（あと${sh.min - sh.count}人）` +
+        (sh.note ? `<br>${sh.note}` : "")
+      ).join("<hr style='border:0;border-top:1px solid #fecaca;margin:4px 0'>") + "</td>";
+    }).join("") + "<td></td><td></td></tr>";
+  html += "</tbody>";
+  $("resultTable").innerHTML = html;
+  renderTimeline(dates, busy);
+}
+
+// ---- 数直線（タイムライン）表示 ----
+let timelineDay = 0;
+function renderTimeline(dates, busy) {
+  const r = lastResult;
+  if (!r) return;
+  if (timelineDay >= dates.length) timelineDay = 0;
+  const dow = ["日", "月", "火", "水", "木", "金", "土"];
+  $("timelineDays").innerHTML = dates.map((date, d) => {
+    const dt = new Date(date + "T00:00:00");
+    const sh = r.shortages.filter((x) => x.date === date).length;
+    return `<button data-tlday="${d}" style="${d === timelineDay ? "background:#2563eb;color:#fff;border-color:#2563eb" : ""}">${Number(date.slice(8))}日(${dow[dt.getDay()]})${sh ? " ⚠" + sh : ""}</button>`;
+  }).join("");
+  $("timelineDays").querySelectorAll("[data-tlday]").forEach((btn) => {
+    btn.onclick = () => { timelineDay = Number(btn.dataset.tlday); renderTimeline(dates, busy); };
+  });
+  const d = timelineDay, date = dates[d];
+  const bands = settings.bands.filter((b) =>
+    b.dayType === busy[d] && (!settings.singleStore || b.store === "大阪"));
+  const axisStart = Math.floor(Math.min(...bands.map((b) => b.start), 8));
+  const axisEnd = Math.ceil(Math.max(...bands.map((b) => b.end), 22.5));
+  const span = axisEnd - axisStart;
+  const pct = (t) => ((t - axisStart) / span * 100).toFixed(2) + "%";
+  // 休憩のおすすめ時間: 勤務の真ん中あたりを基準に、同じ店舗で重なったり
+  // 最低人数を割ったりしないよう、30分刻みでずらして選ぶ
+  const breakInfo = (pat) => {
+    const spanH = pat.end - pat.start;
+    const rules = (settings.breaks || []).slice().sort((a, b) => b.overHours - a.overHours);
+    const rule = rules.find((x) => spanH >= x.overHours);
+    if (!rule || !rule.breakMin) return null;
+    const len = rule.breakMin / 60;
+    let ideal = pat.start + (spanH - len) / 2;
+    if (pat.start <= 12 && pat.end >= 14) ideal = Math.max(ideal, 12);
+    ideal = Math.round(ideal * 2) / 2;
+    ideal = Math.max(pat.start + 1, Math.min(ideal, pat.end - len - 0.5));
+    return { len, min: rule.breakMin, ideal };
+  };
+  const assigned = [];
+  staff.forEach((p, i) => {
+    const pi = r.assign[i][d];
+    if (pi >= 0) assigned.push({ name: p.name, color: p.color, pat: PATTERNS[pi], brk: null, brkInfo: breakInfo(PATTERNS[pi]) });
+  });
+  const requiredAt = (store, t) => Math.max(0, ...bands
+    .filter((b) => b.store === store && b.start <= t && b.end > t)
+    .map((b) => b.min));
+  const chooseBreak = (a) => {
+    if (!a.brkInfo) return null;
+    const { len, min, ideal } = a.brkInfo;
+    let best = null, bestScore = Infinity;
+    for (let start = Math.ceil((a.pat.start + 1) * 2) / 2;
+         start <= a.pat.end - len - 0.5 + 1e-9; start += 0.5) {
+      let score = Math.abs(start - ideal) * 12;
+      for (let t = start; t < start + len - 1e-9; t += 0.5) {
+        const others = assigned.filter((x) => x !== a && x.pat.store === a.pat.store &&
+          x.pat.start <= t && x.pat.end > t &&
+          !(x.brk && x.brk.start <= t && x.brk.end > t)).length;
+        const req = requiredAt(a.pat.store, t);
+        // この人が抜けて最低人数を割る時間は強く避ける
+        if (req > 0 && others < req) score += 1000 + (req - others) * 200;
+        // 人が薄い時間ほど避け、同じ店舗の休憩の重なりも避ける
+        score += Math.max(0, 4 - others) * 8;
+        score += assigned.filter((x) => x !== a && x.pat.store === a.pat.store &&
+          x.brk && x.brk.start <= t && x.brk.end > t).length * 60;
+      }
+      if (score < bestScore) { bestScore = score; best = { start, end: start + len, min }; }
+    }
+    return best || { start: ideal, end: ideal + len, min };
+  };
+  // 制約のきつい人（勤務が短い人）から置き、数回見直して重なりを減らす
+  const breakOrder = assigned.filter((a) => a.brkInfo)
+    .sort((a, b) => (a.pat.end - a.pat.start) - (b.pat.end - b.pat.start));
+  for (const a of breakOrder) a.brk = chooseBreak(a);
+  for (let pass = 0; pass < 3; pass++)
+    for (const a of breakOrder) { a.brk = null; a.brk = chooseBreak(a); }
+  assigned.sort((a, b) =>
+    (a.pat.store === b.pat.store ? a.pat.start - b.pat.start : a.pat.store === "大阪" ? -1 : 1));
+  const nameW = 96;
+  let html = `<div style="min-width:640px;font-size:12px">`;
+  // 時間の目盛り
+  html += `<div style="display:flex"><div style="width:${nameW}px;flex:none"></div>` +
+    `<div style="position:relative;flex:1;height:16px">` +
+    Array.from({ length: span + 1 }, (_, i) => axisStart + i).map((t) =>
+      `<span style="position:absolute;left:${pct(t)};transform:translateX(-50%);color:#6b7280">${t}</span>`).join("") +
+    `</div></div>`;
+  // 店舗ごとの人数ストリップ（30分ごと）
+  for (const store of settings.singleStore ? ["大阪"] : ["大阪", "桜"]) {
+    html += `<div style="display:flex;align-items:center;margin:2px 0">` +
+      `<div style="width:${nameW}px;flex:none;font-weight:600">${storeLabel(store)}の人数</div>` +
+      `<div style="position:relative;flex:1;height:20px;background:#f3f4f6;border-radius:4px">`;
+    for (let t = axisStart; t < axisEnd; t += 0.5) {
+      const count = assigned.filter((a) =>
+        a.pat.store === store && a.pat.start <= t && a.pat.end > t &&
+        !(a.brk && a.brk.start <= t && a.brk.end > t)).length;
+      const req = Math.max(0, ...bands
+        .filter((b) => b.store === store && b.start <= t && b.end > t)
+        .map((b) => b.min));
+      const bad = req > 0 && count < req;
+      html += `<span title="${fmtTime(t)} ${count}人（最低${req}人）" style="position:absolute;left:${pct(t)};width:${(0.5 / span * 100).toFixed(2)}%;text-align:center;line-height:20px;${bad ? "background:#fecaca;color:#991b1b;font-weight:700" : count ? "background:#dbeafe" : "color:#9ca3af"}">${count}</span>`;
+    }
+    html += `</div></div>`;
+  }
+  // 人ごとのバー
+  if (!assigned.length)
+    html += `<p class="note">この日は誰も入っていません。</p>`;
+  for (const a of assigned) {
+    const barColor = a.pat.store === "桜" ? "#f4a6e8" : "#93c5fd";
+    html += `<div style="display:flex;align-items:center;margin:2px 0">` +
+      `<div style="width:${nameW}px;flex:none;overflow:hidden;white-space:nowrap">` +
+      `<span class="chip" style="background:${catHex(a.color)}">${catLabel(a.color)}</span> ${a.name}</div>` +
+      `<div style="position:relative;flex:1;height:20px;background:#f9fafb;border-radius:4px">` +
+      Array.from({ length: span + 1 }, (_, i) => axisStart + i).map((t) =>
+        `<span style="position:absolute;left:${pct(t)};top:0;bottom:0;width:1px;background:#e5e7eb"></span>`).join("") +
+      `<span style="position:absolute;left:${pct(a.pat.start)};width:${((a.pat.end - a.pat.start) / span * 100).toFixed(2)}%;top:2px;bottom:2px;background:${barColor};border-radius:4px;text-align:center;line-height:16px;overflow:hidden;white-space:nowrap">` +
+      `${storeLabel(a.pat.store)} ${fmtTime(a.pat.start)}-${fmtTime(a.pat.end)}` +
+      (a.brk ? `（休憩${fmtTime(a.brk.start)}-${fmtTime(a.brk.end)}）` : "") + `</span>` +
+      (a.brk ? `<span title="休憩 ${fmtTime(a.brk.start)}-${fmtTime(a.brk.end)}（${a.brk.min}分）" style="position:absolute;left:${pct(a.brk.start)};width:${((a.brk.end - a.brk.start) / span * 100).toFixed(2)}%;top:2px;bottom:2px;background:repeating-linear-gradient(45deg,#fff 0 4px,#d1d5db 4px 8px);border-radius:4px;opacity:.9"></span>` : "") +
+      `</div></div>`;
+  }
+  html += `</div>`;
+  $("timeline").innerHTML = html;
+}
+// 結果表のクリックでロック（セル／名前=行全部／日付=その日全部）
+$("resultTable").addEventListener("click", (ev) => {
+  if (!lastResult || !lastDates) return;
+  const cell = ev.target.closest("td.cell");
+  const nameCell = ev.target.closest("td.name");
+  const dateCell = ev.target.closest("th.date");
+  const toggle = (name, date) => {
+    const key = `${name}|${date}`;
+    if (locks.has(key)) locks.delete(key);
+    else {
+      const i = staff.findIndex((p) => p.name === name);
+      const d = lastDates.indexOf(date);
+      locks.set(key, lastResult.assign[i][d]);
+    }
+  };
+  if (cell) toggle(cell.dataset.name, cell.dataset.date);
+  else if (nameCell) {
+    const name = nameCell.dataset.name;
+    const allLocked = lastDates.every((date) => locks.has(`${name}|${date}`));
+    for (const date of lastDates) {
+      if (allLocked) locks.delete(`${name}|${date}`);
+      else if (!locks.has(`${name}|${date}`)) toggle(name, date);
+    }
+  } else if (dateCell) {
+    const date = dateCell.dataset.date;
+    const allLocked = staff.every((p) => locks.has(`${p.name}|${date}`));
+    for (const p of staff) {
+      if (allLocked) locks.delete(`${p.name}|${date}`);
+      else if (!locks.has(`${p.name}|${date}`)) toggle(p.name, date);
+    }
+  } else return;
+  renderResult(lastDates, periodDates().busy);
+});
+$("clearLocks").onclick = () => {
+  const n = locks.size;
+  locks.clear();
+  if (lastResult && lastDates) renderResult(lastDates, periodDates().busy);
+  setStatus($("resultStatus"), n
+    ? `ロックを全部外しました（${n}セル）。`
+    : "ロック中のセルはありませんでした。", true);
+};
+function resultRows() {
+  const head = ["name", "color", ...lastDates, "勤務日数", "実働時間"];
+  const rows = staff.map((p, i) => [p.name, p.color,
+    ...lastDates.map((_, d) => cellText(lastResult.assign[i][d])),
+    lastResult.perPerson[i].days, lastResult.perPerson[i].hours]);
+  return [head, ...rows];
+}
+function downloadBlob(blob, filename) {
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 4000);
+  setStatus($("resultStatus"),
+    `${filename} をダウンロードしました。見つからない場合はブラウザのダウンロード一覧を確認してください。`, true);
+}
+const COLOR_FILL = { "社員": "FFC7FF", "青": "66FDFF", "緑": "92D051",
+                     "オレンジ": "FFC001", "ピンク新人": "FF97CB", "白": "FFFFFF" };
+function shortageText(date) {
+  const byBand = {};
+  for (const sh of lastResult.shortages.filter((x) => x.date === date)) {
+    const key = `${sh.store}|${sh.start}|${sh.end}`;
+    if (!byBand[key] || sh.count < byBand[key].count) byBand[key] = sh;
+  }
+  return Object.values(byBand).map((sh) =>
+    `${storeLabel(sh.store)} ${fmtTime(sh.start)}〜${fmtTime(sh.end)} あと${sh.min - sh.count}人`
+  ).join("\n");
+}
+// 元のシフト表と同じ並び（名前・日付・開始/終了・不足行）の行データ
+function gridRows(storePrefix) {
+  const [y, m] = settings.month.split("-").map(Number);
+  const dow = ["日", "月", "火", "水", "木", "金", "土"];
+  const rows = [];
+  const title = settings.singleStore ? storeLabel("大阪") : storeLabel("大阪") + storeLabel("桜");
+  rows.push([title, "", ...lastDates.flatMap(() => ["", ""]), title, ""]);
+  rows.push([`${y}年${m}月`, "", ...lastDates.flatMap((d) => [Number(d.slice(8)), ""]), `${y}年${m}月`, ""]);
+  rows.push(["曜日", "", ...lastDates.flatMap((d) =>
+    [dow[new Date(d + "T00:00:00").getDay()], ""]), "曜日", ""]);
+  staff.forEach((p, i) => {
+    rows.push([p.name, "", ...lastDates.flatMap((_, d) => {
+      const pi = lastResult.assign[i][d];
+      if (pi < 0) return ["", ""];
+      const p = PATTERNS[pi];
+      return storePrefix
+        ? [`${p.store === "桜" ? storeLabel("桜").slice(0, 1) : ""}${p.start}`, p.end]
+        : [p.start, p.end];
+    }), p.name, ""]);
+  });
+  rows.push(["不足", "", ...lastDates.flatMap((d) => [shortageText(d), ""]), "不足", ""]);
+  return rows;
+}
+$("dlXlsx").onclick = async () => {
+  try {
+    if (!lastResult) throw new Error("先にシフトを作ってください。");
+    const wb = new ExcelJS.Workbook();
+    const ws = wb.addWorksheet((settings.singleStore ? storeLabel("大阪") : storeLabel("大阪") + storeLabel("桜")).slice(0, 31));
+    const rows = gridRows();
+    const nCols = rows[0].length;
+    const thin = { style: "thin", color: { argb: "FFBFBFBF" } };
+    const border = { top: thin, left: thin, bottom: thin, right: thin };
+    ws.columns = Array.from({ length: nCols }, (_, c) => ({
+      width: (c < 2 || c >= nCols - 2) ? 7 : 6 }));
+    rows.forEach((row, r) => {
+      row.forEach((v, c) => {
+        if (v === "" || v == null) return;
+        const cell = ws.getCell(r + 1, c + 1);
+        cell.value = v;
+        cell.alignment = { horizontal: "center", vertical: "middle", wrapText: true };
+        if (typeof v === "number" && r >= 3) cell.numFmt = "0.0";
+      });
+    });
+    // 結合（名前・日付・曜日・不足）
+    const mergePairs = (r) => {
+      ws.mergeCells(r, 1, r, 2);
+      ws.mergeCells(r, nCols - 1, r, nCols);
+      for (let d = 0; d < lastDates.length; d++)
+        if (r !== 4 || true) { /* 日付見出しと不足行だけ結合 */ }
+    };
+    ws.mergeCells(1, 1, 1, 2);
+    ws.mergeCells(1, nCols - 1, 1, nCols);
+    [2, 3, rows.length].forEach((r) => {
+      mergePairs(r);
+      for (let d = 0; d < lastDates.length; d++)
+        ws.mergeCells(r, 3 + d * 2, r, 4 + d * 2);
+    });
+    for (let i = 0; i < staff.length; i++) {
+      const r = 4 + i;
+      ws.mergeCells(r, 1, r, 2);
+      ws.mergeCells(r, nCols - 1, r, nCols);
+      const fill = { type: "pattern", pattern: "solid",
+                     fgColor: { argb: "FF" + catHex(staff[i].color).replace("#", "").toUpperCase() } };
+      for (const c of [1, 2, nCols - 1, nCols]) ws.getCell(r, c).fill = fill;
+      // 店舗で色分け（元の表と同じ）: 大阪駅=白、桜橋=ピンク
+      lastDates.forEach((_, d) => {
+        const pi = lastResult.assign[i][d];
+        if (pi < 0 || PATTERNS[pi].store !== "桜") return;
+        const storeFill = { type: "pattern", pattern: "solid",
+          fgColor: { argb: "FFF4A6E8" } };
+        ws.getCell(r, 3 + d * 2).fill = storeFill;
+        ws.getCell(r, 4 + d * 2).fill = storeFill;
+      });
+    }
+    // 凡例
+    ws.mergeCells(1, 3, 1, 6);
+    const leg1 = ws.getCell(1, 3);
+    leg1.value = `白＝${storeLabel("大阪")}`;
+    leg1.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFFFFFFF" } };
+    leg1.alignment = { horizontal: "center", vertical: "middle" };
+    ws.mergeCells(1, 7, 1, 10);
+    const leg2 = ws.getCell(1, 7);
+    leg2.value = `ピンク＝${storeLabel("桜")}`;
+    leg2.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFF4A6E8" } };
+    leg2.alignment = { horizontal: "center", vertical: "middle" };
+    // 見出しの色
+    for (const c of [1, 2, nCols - 1, nCols]) {
+      ws.getCell(2, c).fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFFFFF00" } };
+      ws.getCell(2, c).font = { bold: true };
+    }
+    ws.getCell(1, 1).font = { bold: true, size: 14 };
+    ws.getCell(1, nCols - 1).font = { bold: true, size: 14 };
+    lastDates.forEach((d, di) => {
+      const dow = new Date(d + "T00:00:00").getDay();
+      const color = dow === 6 ? "FF0000FF" : dow === 0 ? "FFFF0000" : "FF000000";
+      ws.getCell(2, 3 + di * 2).font = { bold: true, color: { argb: color } };
+      ws.getCell(3, 3 + di * 2).font = { color: { argb: color } };
+    });
+    // 不足行
+    const sr = rows.length;
+    ws.getRow(sr).height = 45;
+    for (let c = 1; c <= nCols; c++) {
+      const cell = ws.getCell(sr, c);
+      cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFFEF2F2" } };
+      cell.font = { color: { argb: "FFB91C1C" }, size: 9 };
+      cell.alignment = { horizontal: "center", vertical: "middle", wrapText: true };
+    }
+    ws.getCell(sr, 1).fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFDC2626" } };
+    ws.getCell(sr, 1).font = { color: { argb: "FFFFFFFF" }, bold: true };
+    for (let r = 1; r <= rows.length; r++)
+      for (let c = 1; c <= nCols; c++) ws.getCell(r, c).border = border;
+    ws.views = [{ state: "frozen", xSplit: 2, ySplit: 3 }];
+    ws.pageSetup = { orientation: "landscape", fitToPage: true, fitToWidth: 1, fitToHeight: 1 };
+    // 再読み込み用シート
+    const ws2 = wb.addWorksheet("名簿・希望");
+    ws2.addRow(["name", "color"]);
+    staff.forEach((p) => ws2.addRow([p.name, p.color]));
+    const ws3 = wb.addWorksheet("希望（日付ごと）");
+    ws3.addRow(["name", "date", "from", "to"]);
+    staff.forEach((p, i) => lastDates.forEach((d, di) => {
+      const pi = lastResult.assign[i][di];
+      if (pi >= 0) ws3.addRow([p.name, d, PATTERNS[pi].start, PATTERNS[pi].end]);
+    }));
+    const buf = await wb.xlsx.writeBuffer();
+    downloadBlob(new Blob([buf], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }),
+      `シフト_${settings.month}_${settings.half === "first" ? "前半" : "後半"}.xlsx`);
+  } catch (e) {
+    setStatus($("resultStatus"), "ダウンロードできませんでした：" + e.message, false);
+  }
+};
+$("dlCsv").onclick = () => {
+  try {
+    if (!lastResult) throw new Error("先にシフトを作ってください。");
+    const esc = (v) => {
+      const s = String(v == null ? "" : v);
+      return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+    };
+    const csv = "\ufeff" + gridRows(true).map((r) => r.map(esc).join(",")).join("\n");
+    downloadBlob(new Blob([csv], { type: "text/csv" }),
+      `シフト_${settings.month}_${settings.half === "first" ? "前半" : "後半"}.csv`);
+  } catch (e) {
+    setStatus($("resultStatus"), "ダウンロードできませんでした：" + e.message, false);
+  }
+};
+</script>
+<script>
+// サイト形式で開いた時だけ、ホーム画面追加・オフライン表示用に登録する。
+// 1ファイル形式（file://）では何もしない。
+if ((location.protocol === "https:" || location.protocol === "http:") && "serviceWorker" in navigator) {
+  window.addEventListener("load", () => {
+    navigator.serviceWorker.register("sw.js").catch(() => {});
+  });
+}
+</script>
+</body>
+</html>

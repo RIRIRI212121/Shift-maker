@@ -325,6 +325,9 @@
   <h2>結果</h2>
   <div class="cards" id="summaryCards"></div>
   <div id="warnings"></div>
+  <div class="row" style="margin:12px 0">
+    <button id="dlXlsxTop" class="primary" style="width:auto;padding:12px 26px">Excelでダウンロード</button>
+  </div>
   <div class="tablewrap"><table id="resultTable"></table></div>
   <h3 style="margin:18px 0 6px">数直線で確認（その日、誰が何時から何時まで入っているか）</h3>
   <p class="note" style="margin:0 0 8px">バーが重なっている時間帯は人数が入っています。上の数字は30分ごとの人数（休憩中は数えません）で、人数が足りない所は赤くなります。バーの斜線部分が休憩のおすすめ時間で、同じ店舗で重なったり人数が足りなくならないよう自動でずらしています。</p>
@@ -590,54 +593,41 @@ function solveShift(staff, hopes, dates, busy, settings, opts = {}) {
     return { count, teachers, newcomers };
   }
 
+  // 店舗ごとの30分スロット（必要人数・上限・目標）
+  const slotsOfDay = dates.map((_, d) => {
+    const byStore = {};
+    for (const band of bandsOfDay[d]) {
+      byStore[band.store] = byStore[band.store] || new Map();
+      for (let t = band.start; t < band.end - 1e-9; t += 0.5) {
+        const cur = byStore[band.store].get(t) ||
+          { store: band.store, t, min: 0, max: Infinity, target: 0 };
+        cur.min = Math.max(cur.min, band.min);
+        cur.max = Math.min(cur.max, band.max);
+        cur.target = Math.max(cur.target, band.target || 0);
+        byStore[band.store].set(t, cur);
+      }
+    }
+    return Object.values(byStore).flatMap((m) => [...m.values()].sort((a, b) => a.t - b.t));
+  });
+
   function costDay(d) {
     let cost = 0;
-    for (const band of bandsOfDay[d]) {
-      let count = 0, teachers = 0, newcomers = 0;
-      for (let i = 0; i < N; i++) {
-        const pi = assign[i][d];
-        if (pi < 0) continue;
-        const p = PATTERNS[pi];
-        if (p.store !== band.store || p.start >= band.end || band.start >= p.end) continue;
-        count++;
-        const r = ruleOf(staff[i]);
-        if (r.canTeach) teachers++;
-        if (r.needsHelp) newcomers++;
-      }
-      // 不足は夜から削る（夜の不足ペナルティを一番軽く）
-      const w = band.end >= 22 ? 150 : band.end > 17 ? 200 : 300;
-      if (count < band.min) cost += (band.min - count) * w;
-      if (count > band.max) cost += (count - band.max) * 1000;
-      if (band.target && count < band.target) cost += (band.target - count) * 30;
-      if (count > 0 && teachers === 0) cost += 800;
-      if (newcomers > 0 && teachers === 0) cost += 2000;
-      // 時間帯の最初と最後にも最低人数がいること。
-      // （例: 桜17〜22時に11〜19時の人だけでは、19時以降が無人になる）
-      const edges = band.end - band.start > 0.5
-        ? [band.start, band.end - 0.5] : [band.start];
-      const storeBands = bandsOfDay[d].filter((b) => b.store === band.store);
-      const firstStart = Math.min(...storeBands.map((b) => b.start));
-      const lastEnd = Math.max(...storeBands.map((b) => b.end));
-      for (const t of edges) {
-        const e = countAt(d, band, t);
-        // 開店直後とラストは最低人数を強く守る。中間の境目は交代の瞬間なので弱め
-        const critical = (t === band.start && band.start === firstStart) ||
-          (t === band.end - 0.5 && band.end === lastEnd);
-        if (e.count < band.min)
-          cost += (band.min - e.count) * w * (critical ? 1 : 0.3);
-        // 0人は「夜から削る」の範囲外。店が無人になるので強く避ける
-        if (e.count === 0 && band.min > 0) cost += 1500;
-        if (e.count > 0 && e.teachers === 0) cost += 800;
-        if (e.newcomers > 0 && e.teachers === 0) cost += 2000;
-        // 最後の時刻は最高人数・目標人数も、実際に残っている人で数える
-        if (t === band.end - 0.5) {
-          if (e.count > band.max) cost += (e.count - band.max) * 1000;
-          if (band.target && e.count < band.target) cost += (band.target - e.count) * 30;
-          // 桜ラストに新人が残る日は2人（教えるため）
-          if (band.store === "桜" && band.end === lastEnd && e.newcomers > 0 && e.count < 2)
-            cost += 2000;
-        }
-      }
+    const lastEndByStore = {};
+    for (const slot of slotsOfDay[d])
+      lastEndByStore[slot.store] = Math.max(lastEndByStore[slot.store] || 0, slot.t + 0.5);
+    for (const slot of slotsOfDay[d]) {
+      const e = countAt(d, slot, slot.t);
+      // 不足は夜から削る（夜の不足ペナルティを一番軽く）。30分ごとの実人数で見る
+      const w = slot.t >= 21.5 ? 75 : slot.t >= 17 ? 100 : 150;
+      if (e.count < slot.min) cost += (slot.min - e.count) * w;
+      if (e.count === 0 && slot.min > 0) cost += 750;
+      if (e.count > slot.max) cost += (e.count - slot.max) * 500;
+      if (slot.target && e.count < slot.target) cost += (slot.target - e.count) * 15;
+      if (e.count > 0 && e.teachers === 0) cost += 400;
+      if (e.newcomers > 0 && e.teachers === 0) cost += 1000;
+      // 桜ラストに新人が残る時間は2人（教えるため）
+      if (slot.store === "桜" && slot.t + 0.5 === lastEndByStore[slot.store] &&
+          e.newcomers > 0 && e.count < 2) cost += 1000;
     }
     // 一緒にしない組み合わせ: 同じ店で時間が重なったら強く避ける
     for (const [a, b] of ngPairs) {
@@ -764,46 +754,36 @@ function solveShift(staff, hopes, dates, busy, settings, opts = {}) {
   for (let i = 0; i < N; i++) assign[i] = bestAssign[i];
   const shortages = [];
   for (let d = 0; d < D; d++) {
-    for (const band of bandsOfDay[d]) {
-      let count = 0, teachers = 0, newcomers = 0;
-      for (let i = 0; i < N; i++) {
-        const pi = assign[i][d];
-        if (pi < 0) continue;
-        const p = PATTERNS[pi];
-        if (p.store !== band.store || p.start >= band.end || band.start >= p.end) continue;
-        count++;
-        const r = ruleOf(staff[i]);
-        if (r.canTeach) teachers++;
-        if (r.needsHelp) newcomers++;
-      }
-      // 最初と最後の時刻の実人数でも不足を見る
-      const edges = band.end - band.start > 0.5
-        ? [band.start, band.end - 0.5] : [band.start];
-      let edgeShort = false;
-      const storeBands = bandsOfDay[d].filter((b) => b.store === band.store);
-      const firstStart = Math.min(...storeBands.map((b) => b.start));
-      const lastEnd = Math.max(...storeBands.map((b) => b.end));
-      for (const t of edges) {
-        const e = countAt(d, band, t);
-        const when = t === band.start
-          ? `${fmtTime(band.start)}の時点で` : `${fmtTime(band.end)}まで残る人が`;
-        const critical = (t === band.start && band.start === firstStart) ||
-          (t === band.end - 0.5 && band.end === lastEnd);
-        if (e.count < band.min && (critical || e.count === 0)) {
-          edgeShort = true;
-          shortages.push({ date: dates[d], store: band.store, start: band.start, end: band.end,
-                           count: e.count, min: band.min, note: when });
-        }
+    const stores = [...new Set(slotsOfDay[d].map((x) => x.store))];
+    for (const store of stores) {
+      const slots = slotsOfDay[d].filter((x) => x.store === store);
+      let run = null; // 不足が続いている区間
+      const flush = () => {
+        if (run) shortages.push({ date: dates[d], store, start: run.start, end: run.end,
+          count: run.minCount, min: run.minCount + run.maxDeficit });
+        run = null;
+      };
+      for (const slot of slots) {
+        const e = countAt(d, slot, slot.t);
+        if (e.count < slot.min) {
+          if (run && Math.abs(run.end - slot.t) < 1e-9) {
+            run.end = slot.t + 0.5;
+            run.maxDeficit = Math.max(run.maxDeficit, slot.min - e.count);
+            run.minCount = Math.min(run.minCount, e.count);
+          } else {
+            flush();
+            run = { start: slot.t, end: slot.t + 0.5,
+                    maxDeficit: slot.min - e.count, minCount: e.count };
+          }
+        } else flush();
         if (e.newcomers > 0 && e.teachers === 0)
-          shortages.push({ date: dates[d], store: band.store, start: band.start, end: band.end,
-                           count: e.count, min: band.min, note: when + "新人が単独" });
+          shortages.push({ date: dates[d], store, start: slot.t, end: slot.t + 0.5,
+                           count: e.count, min: slot.min, note: "新人が単独" });
         else if (e.count > 0 && e.teachers === 0)
-          shortages.push({ date: dates[d], store: band.store, start: band.start, end: band.end,
-                           count: e.count, min: band.min, note: when + "教えられる人がいない" });
+          shortages.push({ date: dates[d], store, start: slot.t, end: slot.t + 0.5,
+                           count: e.count, min: slot.min, note: "教えられる人がいない" });
       }
-      if (!edgeShort && count < band.min)
-        shortages.push({ date: dates[d], store: band.store, start: band.start, end: band.end,
-                         count, min: band.min });
+      flush();
     }
   }
   let ngViolations = 0;
@@ -2438,7 +2418,7 @@ function gridRows(storePrefix) {
   rows.push(["不足", "", ...lastDates.flatMap((d) => [shortageText(d), ""]), "不足", ""]);
   return rows;
 }
-$("dlXlsx").onclick = async () => {
+async function downloadExcel() {
   try {
     if (!lastResult) throw new Error("先にシフトを作ってください。");
     setStatus($("resultStatus"), "Excelを用意しています…", true);
@@ -2651,7 +2631,9 @@ $("dlXlsx").onclick = async () => {
   } catch (e) {
     setStatus($("resultStatus"), "ダウンロードできませんでした：" + e.message, false);
   }
-};
+}
+$("dlXlsx").onclick = downloadExcel;
+$("dlXlsxTop").onclick = downloadExcel;
 $("dlHopes").onclick = async () => {
   try {
     if (!staff.length) throw new Error("先に名簿のExcelを入れてください。");

@@ -320,7 +320,7 @@
   <div id="warnings"></div>
   <div class="tablewrap"><table id="resultTable"></table></div>
   <h3 style="margin:18px 0 6px">数直線で確認（その日、誰が何時から何時まで入っているか）</h3>
-  <p class="note" style="margin:0 0 8px">バーが重なっている時間帯は人数が入っています。上の数字は30分ごとの人数（休憩中は数えません）で、最低人数に足りない所は赤くなります。バーの斜線部分が休憩のおすすめ時間で、同じ店舗で重なったり最低人数を割ったりしないよう自動でずらしています。</p>
+  <p class="note" style="margin:0 0 8px">バーが重なっている時間帯は人数が入っています。上の数字は30分ごとの人数（休憩中は数えません）で、人数が足りない所は赤くなります。バーの斜線部分が休憩のおすすめ時間で、同じ店舗で重なったり人数が足りなくならないよう自動でずらしています。</p>
   <div class="row" id="timelineDays" style="margin-bottom:10px"></div>
   <div id="timeline" style="overflow-x:auto"></div>
   <div class="row" style="margin-top:14px">
@@ -2034,7 +2034,7 @@ function renderResult(dates, busy) {
     `<div class="card${c.bad ? " bad" : ""}"><div class="num">${c.num}</div><div class="lbl">${c.lbl}</div></div>`).join("");
   $("warnings").innerHTML = r.shortages.length
     ? `<div class="warnlist">${r.shortages.map((s) =>
-        `${s.date} ${s.store} ${fmtTime(s.start)}〜${fmtTime(s.end)}：${s.count}人（最低${s.min}人）${s.note ? "／" + s.note : ""}`
+        `${s.date} ${storeLabel(s.store)} ${fmtTime(s.start)}〜${fmtTime(s.end)}：あと${s.min - s.count}人不足${s.note ? "／" + s.note : ""}`
       ).join("<br>")}</div>`
     : "";
   const dow = ["日", "月", "火", "水", "木", "金", "土"];
@@ -2068,7 +2068,7 @@ function renderResult(dates, busy) {
       if (!list.length) return "<td></td>";
       return "<td>" + list.map((sh) =>
         `${storeLabel(sh.store)} ${fmtTime(sh.start)}〜${fmtTime(sh.end)}<br>` +
-        `${sh.count}人／最低${sh.min}人（あと${sh.min - sh.count}人）` +
+        `あと${sh.min - sh.count}人不足` +
         (sh.note ? `<br>${sh.note}` : "")
       ).join("<hr style='border:0;border-top:1px solid #fecaca;margin:4px 0'>") + "</td>";
     }).join("") + "<td></td><td></td></tr>";
@@ -2173,7 +2173,7 @@ function renderTimeline(dates, busy) {
         .filter((b) => b.store === store && b.start <= t && b.end > t)
         .map((b) => b.min));
       const bad = req > 0 && count < req;
-      html += `<span title="${fmtTime(t)} ${count}人（最低${req}人）" style="position:absolute;left:${pct(t)};width:${(0.5 / span * 100).toFixed(2)}%;text-align:center;line-height:20px;${bad ? "background:#fecaca;color:#991b1b;font-weight:700" : count ? "background:#dbeafe" : "color:#9ca3af"}">${count}</span>`;
+      html += `<span title="${fmtTime(t)} ${count}人${bad ? `（あと${req - count}人不足）` : ""}" style="position:absolute;left:${pct(t)};width:${(0.5 / span * 100).toFixed(2)}%;text-align:center;line-height:20px;${bad ? "background:#fecaca;color:#991b1b;font-weight:700" : count ? "background:#dbeafe" : "color:#9ca3af"}">${count}</span>`;
     }
     html += `</div></div>`;
   }
@@ -2271,7 +2271,7 @@ function shortageText(date) {
 }
 // 元のシフト表と同じ並び（名前・日付・開始/終了・不足行）の行データ
 function gridRows(storePrefix) {
-  const [y, m] = (dates[0] || settings.month).split("-").map(Number);
+  const [y, m] = (lastDates[0] || settings.month).split("-").map(Number);
   const dow = ["日", "月", "火", "水", "木", "金", "土"];
   const rows = [];
   const title = settings.singleStore ? storeLabel("大阪") : storeLabel("大阪") + storeLabel("桜");

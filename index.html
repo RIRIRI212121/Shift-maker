@@ -2183,31 +2183,23 @@ function renderResult(dates, busy) {
 
 // ---- 数直線（タイムライン）表示 ----
 let timelineDay = 0;
-function renderTimeline(dates, busy) {
+function timelineData(dates, busy, d) {
   const r = lastResult;
-  if (!r) return;
-  if (timelineDay >= dates.length) timelineDay = 0;
-  const dow = ["日", "月", "火", "水", "木", "金", "土"];
-  $("timelineDays").innerHTML = dates.map((date, d) => {
-    const dt = new Date(date + "T00:00:00");
-    const sh = r.shortages.filter((x) => x.date === date).length;
-    return `<button data-tlday="${d}" style="${d === timelineDay ? "background:#2563eb;color:#fff;border-color:#2563eb" : ""}">${Number(date.slice(8))}日(${dow[dt.getDay()]})${sh ? " ⚠" + sh : ""}</button>`;
-  }).join("");
-  $("timelineDays").querySelectorAll("[data-tlday]").forEach((btn) => {
-    btn.onclick = () => { timelineDay = Number(btn.dataset.tlday); renderTimeline(dates, busy); };
-  });
-  const d = timelineDay, date = dates[d];
-  const bands = settings.bands.filter((b) =>
+  const date = dates[d];
+  let bands = settings.bands.filter((b) =>
     b.dayType === busy[d] && (!settings.singleStore || b.store === "大阪"));
+  const hours = (settings.dateHours || {})[date];
+  if (hours && hours.closed) bands = [];
+  else if (hours) bands = bands.map((b) => ({
+    ...b,
+    start: Math.max(b.start, hours.open != null ? hours.open : b.start),
+    end: Math.min(b.end, hours.close != null ? hours.close : b.end),
+  })).filter((b) => b.end > b.start);
   const axisStart = Math.floor(Math.min(...bands.map((b) => b.start), 8));
   const axisEnd = Math.ceil(Math.max(...bands.map((b) => b.end), 22.5));
-  const span = axisEnd - axisStart;
-  const pct = (t) => ((t - axisStart) / span * 100).toFixed(2) + "%";
-  // 休憩のおすすめ時間: 勤務の真ん中あたりを基準に、同じ店舗で重なったり
-  // 最低人数を割ったりしないよう、30分刻みでずらして選ぶ
   const breakInfo = (pat) => {
     const spanH = pat.end - pat.start;
-    const rules = (settings.breaks || []).slice().sort((a, b) => b.overHours - a.overHours);
+    const rules = (settings.breaks || []).slice().sort((x, y) => y.overHours - x.overHours);
     const rule = rules.find((x) => spanH >= x.overHours);
     if (!rule || !rule.breakMin) return null;
     const len = rule.breakMin / 60;
@@ -2225,37 +2217,53 @@ function renderTimeline(dates, busy) {
   const requiredAt = (store, t) => Math.max(0, ...bands
     .filter((b) => b.store === store && b.start <= t && b.end > t)
     .map((b) => b.min));
-  const chooseBreak = (a) => {
-    if (!a.brkInfo) return null;
-    const { len, min, ideal } = a.brkInfo;
+  const chooseBreak = (x) => {
+    if (!x.brkInfo) return null;
+    const { len, min, ideal } = x.brkInfo;
     let best = null, bestScore = Infinity;
-    for (let start = Math.ceil((a.pat.start + 1) * 2) / 2;
-         start <= a.pat.end - len - 0.5 + 1e-9; start += 0.5) {
+    for (let start = Math.ceil((x.pat.start + 1) * 2) / 2;
+         start <= x.pat.end - len - 0.5 + 1e-9; start += 0.5) {
       let score = Math.abs(start - ideal) * 12;
       for (let t = start; t < start + len - 1e-9; t += 0.5) {
-        const others = assigned.filter((x) => x !== a && x.pat.store === a.pat.store &&
-          x.pat.start <= t && x.pat.end > t &&
-          !(x.brk && x.brk.start <= t && x.brk.end > t)).length;
-        const req = requiredAt(a.pat.store, t);
-        // この人が抜けて最低人数を割る時間は強く避ける
+        const others = assigned.filter((y) => y !== x && y.pat.store === x.pat.store &&
+          y.pat.start <= t && y.pat.end > t &&
+          !(y.brk && y.brk.start <= t && y.brk.end > t)).length;
+        const req = requiredAt(x.pat.store, t);
         if (req > 0 && others < req) score += 1000 + (req - others) * 200;
-        // 人が薄い時間ほど避け、同じ店舗の休憩の重なりも避ける
         score += Math.max(0, 4 - others) * 8;
-        score += assigned.filter((x) => x !== a && x.pat.store === a.pat.store &&
-          x.brk && x.brk.start <= t && x.brk.end > t).length * 60;
+        score += assigned.filter((y) => y !== x && y.pat.store === x.pat.store &&
+          y.brk && y.brk.start <= t && y.brk.end > t).length * 60;
       }
       if (score < bestScore) { bestScore = score; best = { start, end: start + len, min }; }
     }
     return best || { start: ideal, end: ideal + len, min };
   };
-  // 制約のきつい人（勤務が短い人）から置き、数回見直して重なりを減らす
-  const breakOrder = assigned.filter((a) => a.brkInfo)
-    .sort((a, b) => (a.pat.end - a.pat.start) - (b.pat.end - b.pat.start));
-  for (const a of breakOrder) a.brk = chooseBreak(a);
+  const breakOrder = assigned.filter((x) => x.brkInfo)
+    .sort((x, y) => (x.pat.end - x.pat.start) - (y.pat.end - y.pat.start));
+  for (const x of breakOrder) x.brk = chooseBreak(x);
   for (let pass = 0; pass < 3; pass++)
-    for (const a of breakOrder) { a.brk = null; a.brk = chooseBreak(a); }
-  assigned.sort((a, b) =>
-    (a.pat.store === b.pat.store ? a.pat.start - b.pat.start : a.pat.store === "大阪" ? -1 : 1));
+    for (const x of breakOrder) { x.brk = null; x.brk = chooseBreak(x); }
+  assigned.sort((x, y) =>
+    (x.pat.store === y.pat.store ? x.pat.start - y.pat.start : x.pat.store === "大阪" ? -1 : 1));
+  return { bands, axisStart, axisEnd, assigned };
+}
+function renderTimeline(dates, busy) {
+  const r = lastResult;
+  if (!r) return;
+  if (timelineDay >= dates.length) timelineDay = 0;
+  const dow = ["日", "月", "火", "水", "木", "金", "土"];
+  $("timelineDays").innerHTML = dates.map((date, d) => {
+    const dt = new Date(date + "T00:00:00");
+    const sh = r.shortages.filter((x) => x.date === date).length;
+    return `<button data-tlday="${d}" style="${d === timelineDay ? "background:#2563eb;color:#fff;border-color:#2563eb" : ""}">${Number(date.slice(8))}日(${dow[dt.getDay()]})${sh ? " ⚠" + sh : ""}</button>`;
+  }).join("");
+  $("timelineDays").querySelectorAll("[data-tlday]").forEach((btn) => {
+    btn.onclick = () => { timelineDay = Number(btn.dataset.tlday); renderTimeline(dates, busy); };
+  });
+  const d = timelineDay, date = dates[d];
+  const { bands, axisStart, axisEnd, assigned } = timelineData(dates, busy, d);
+  const span = axisEnd - axisStart;
+  const pct = (t) => ((t - axisStart) / span * 100).toFixed(2) + "%";
   const nameW = 96;
   let html = `<div style="min-width:640px;font-size:12px">`;
   // 時間の目盛り
@@ -2534,6 +2542,96 @@ $("dlXlsx").onclick = async () => {
       for (let c = 1; c <= nCols; c++) ws.getCell(r, c).border = border;
     ws.views = [{ state: "frozen", xSplit: 2, ySplit: 3 }];
     ws.pageSetup = { orientation: "landscape", fitToPage: true, fitToWidth: 1, fitToHeight: 1 };
+    // 数直線シート（画面の数直線と同じ内容を全日分）
+    const tl = wb.addWorksheet("数直線");
+    const busyList = periodDates(lastDates).busy;
+    const dayData = lastDates.map((_, di) => timelineData(lastDates, busyList, di));
+    const axStart = Math.min(...dayData.map((x) => x.axisStart));
+    const axEnd = Math.max(...dayData.map((x) => x.axisEnd));
+    const slots = Math.round((axEnd - axStart) * 2);
+    tl.columns = [{ width: 18 }, { width: 22 },
+      ...Array.from({ length: slots }, () => ({ width: 3.4 }))];
+    const solid = (argb) => ({ type: "pattern", pattern: "solid", fgColor: { argb } });
+    let tr = 1;
+    lastDates.forEach((date, di) => {
+      const { bands: dayBands, assigned } = dayData[di];
+      const dt = new Date(date + "T00:00:00");
+      const dowJ = ["日", "月", "火", "水", "木", "金", "土"][dt.getDay()];
+      tl.mergeCells(tr, 1, tr, 2 + slots);
+      const titleCell = tl.getCell(tr, 1);
+      const dh = (settings.dateHours || {})[date];
+      titleCell.value = `${date}（${dowJ}）` + (dh ? dh.closed ? " 休業" : ` 営業 ${fmtTime(dh.open)}〜${fmtTime(dh.close)}` : "");
+      titleCell.font = { bold: true, size: 13 };
+      titleCell.fill = solid("FFDBEAFE");
+      tr++;
+      // 時刻の目盛り（1時間ごと）
+      for (let sIdx = 0; sIdx < slots; sIdx++) {
+        const t = axStart + sIdx * 0.5;
+        if (Number.isInteger(t)) {
+          const c = tl.getCell(tr, 3 + sIdx);
+          c.value = t;
+          c.font = { size: 9, color: { argb: "FF6B7280" } };
+          c.alignment = { horizontal: "center" };
+        }
+      }
+      tr++;
+      // 店舗ごとの人数（30分ごと、休憩中は数えない）
+      for (const store of settings.singleStore ? ["大阪"] : ["大阪", "桜"]) {
+        tl.getCell(tr, 1).value = `${storeLabel(store)}の人数`;
+        tl.getCell(tr, 1).font = { bold: true, size: 10 };
+        for (let sIdx = 0; sIdx < slots; sIdx++) {
+          const t = axStart + sIdx * 0.5;
+          const count = assigned.filter((x) =>
+            x.pat.store === store && x.pat.start <= t && x.pat.end > t &&
+            !(x.brk && x.brk.start <= t && x.brk.end > t)).length;
+          const req = Math.max(0, ...dayBands
+            .filter((b) => b.store === store && b.start <= t && b.end > t)
+            .map((b) => b.min));
+          const c = tl.getCell(tr, 3 + sIdx);
+          c.value = count;
+          c.alignment = { horizontal: "center" };
+          c.font = { size: 9 };
+          if (req > 0 && count < req) {
+            c.fill = solid("FFFECACA");
+            c.font = { size: 9, bold: true, color: { argb: "FF991B1B" } };
+          } else if (count) c.fill = solid("FFDBEAFE");
+          else c.font = { size: 9, color: { argb: "FF9CA3AF" } };
+        }
+        tr++;
+      }
+      // 人ごとのバー
+      if (!assigned.length) {
+        tl.getCell(tr, 1).value = "この日は誰も入っていません。";
+        tr++;
+      }
+      for (const x of assigned) {
+        const nameCell = tl.getCell(tr, 1);
+        nameCell.value = x.name;
+        nameCell.fill = solid("FF" + catHex(x.color).replace("#", "").toUpperCase());
+        nameCell.font = { size: 10 };
+        tl.getCell(tr, 2).value =
+          `${storeLabel(x.pat.store)} ${fmtTime(x.pat.start)}-${fmtTime(x.pat.end)}` +
+          (x.brk ? `（休憩${fmtTime(x.brk.start)}-${fmtTime(x.brk.end)}）` : "");
+        tl.getCell(tr, 2).font = { size: 9 };
+        const barFill = solid(x.pat.store === "桜" ? "FFF4A6E8" : "FF93C5FD");
+        for (let sIdx = 0; sIdx < slots; sIdx++) {
+          const t = axStart + sIdx * 0.5;
+          if (x.pat.start <= t && x.pat.end > t) {
+            const c = tl.getCell(tr, 3 + sIdx);
+            c.fill = barFill;
+            if (x.brk && x.brk.start <= t && x.brk.end > t) {
+              c.fill = { type: "pattern", pattern: "lightGrid",
+                fgColor: { argb: "FF9CA3AF" }, bgColor: { argb: "FFFFFFFF" } };
+            }
+          }
+        }
+        tr++;
+      }
+      tr++; // 日の区切り
+    });
+    tl.views = [{ state: "frozen", xSplit: 2 }];
+    tl.pageSetup = { orientation: "landscape", fitToPage: true, fitToWidth: 1, fitToHeight: 0 };
+    tl.printTitleRows = "1:2";
     // 再読み込み用シート
     const ws2 = wb.addWorksheet("名簿・希望");
     ws2.addRow(["name", "color"]);

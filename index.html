@@ -147,7 +147,7 @@
 
 <section>
   <h2><span class="step">2</span>期間を確認する</h2>
-  <p class="hint">Excelに入っている日付が最初から青く選ばれます。作らない日はカレンダーをタップして外してください。もう一度タップすると戻ります。</p>
+  <p class="hint">Excelに入っている日付が最初から青く選ばれます。作らない日はカレンダーをタップして外してください。もう一度タップすると戻ります。営業時間が違う日は、右クリック（スマホは長押し）で変更できます。</p>
   <div class="row">
     <input type="month" id="month">
     <span class="seg">
@@ -340,6 +340,24 @@
 </section>
 
 </main>
+<div class="modal" id="hoursModal">
+  <div class="modalbox">
+    <h2 id="hoursTitle">営業時間</h2>
+    <p class="sub">この日だけ営業時間が違う場合に設定します。シフトはこの時間の外には入りません。</p>
+    <p class="row" style="margin-top:14px">
+      <label>開店 <input type="number" id="hoursOpen" class="timein" min="0" max="24" step="0.5"></label>
+      <span>〜</span>
+      <label>閉店 <input type="number" id="hoursClose" class="timein" min="0" max="24" step="0.5"></label>
+    </p>
+    <p style="margin-top:10px"><label class="chk"><input type="checkbox" id="hoursClosed"> この日は休業（誰も入れない）</label></p>
+    <div class="status" id="hoursStatus"></div>
+    <div class="row" style="margin-top:16px">
+      <button class="primary" id="hoursSave" style="width:auto;padding:10px 22px">保存する</button>
+      <button id="hoursClear">通常に戻す</button>
+      <button id="hoursCancel">キャンセル</button>
+    </div>
+  </div>
+</div>
 
 <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js"></script>
@@ -376,6 +394,10 @@ for (const store of ["大阪", "桜"]) {
     // 6時間で休憩が要る店が多いので、5.5時間ちょうどの候補も用意する
     [8, 13.5], [9, 14.5], [10, 15.5], [11, 16.5], [11.5, 17],
     [13, 18.5], [14, 19.5], [15, 20.5], [16, 21.5], [17, 22.5],
+    // 早閉めの日（20時閉店など）でもラストが組める候補
+    [14.5, 20], [15, 20], [16, 20], [16.5, 20], [17, 20],
+    [15.5, 21], [16, 21], [16.5, 21], [17, 21],
+    [16, 21.5], [16.5, 21.5], [17, 21.5],
   ]) {
     if (!PATTERNS.some((p) => p.store === store && p.start === start && p.end === end))
       PATTERNS.push({ store, name: `${start}-${end}`, start, end });
@@ -455,8 +477,19 @@ function solveShift(staff, hopes, dates, busy, settings, opts = {}) {
   const fixed = settings.fixed || {}; // "名前|日付" -> パターンindex（-1は空白で固定）
   const isFixed = (i, d) => Object.prototype.hasOwnProperty.call(fixed, `${staff[i].name}|${dates[d]}`);
 
-  const bandsOfDay = dates.map((_, d) =>
-    bands.filter((b) => b.dayType === (typeof busy[d] === "string" ? busy[d] : busy[d] ? "busy" : "weekday")));
+  const bandsOfDay = dates.map((date, d) => {
+    const dayBands = bands.filter((b) =>
+      b.dayType === (typeof busy[d] === "string" ? busy[d] : busy[d] ? "busy" : "weekday"));
+    const hours = (settings.dateHours || {})[date];
+    if (!hours) return dayBands;
+    if (hours.closed) return [];
+    // その日の営業時間に合わせて時間帯を切り取る（20時閉店なら19〜22.5は19〜20になる）
+    return dayBands.map((b) => ({
+      ...b,
+      start: Math.max(b.start, hours.open != null ? hours.open : b.start),
+      end: Math.min(b.end, hours.close != null ? hours.close : b.end),
+    })).filter((b) => b.end > b.start);
+  });
   // 店ごとの営業時間（時間帯設定の一番早い開始〜一番遅い終了）。
   // この外のパターンは候補にしないので、営業時間が違う店でも
   // 時間帯設定を変えれば候補が自動で追随する。
@@ -579,13 +612,14 @@ function solveShift(staff, hopes, dates, busy, settings, opts = {}) {
       // （例: 桜17〜22時に11〜19時の人だけでは、19時以降が無人になる）
       const edges = band.end - band.start > 0.5
         ? [band.start, band.end - 0.5] : [band.start];
-      const firstStart = Math.min(...bandsOfDay[d]
-        .filter((b) => b.store === band.store).map((b) => b.start));
+      const storeBands = bandsOfDay[d].filter((b) => b.store === band.store);
+      const firstStart = Math.min(...storeBands.map((b) => b.start));
+      const lastEnd = Math.max(...storeBands.map((b) => b.end));
       for (const t of edges) {
         const e = countAt(d, band, t);
         // 開店直後とラストは最低人数を強く守る。中間の境目は交代の瞬間なので弱め
         const critical = (t === band.start && band.start === firstStart) ||
-          (t === band.end - 0.5 && band.end >= 22);
+          (t === band.end - 0.5 && band.end === lastEnd);
         if (e.count < band.min)
           cost += (band.min - e.count) * w * (critical ? 1 : 0.3);
         // 0人は「夜から削る」の範囲外。店が無人になるので強く避ける
@@ -597,7 +631,7 @@ function solveShift(staff, hopes, dates, busy, settings, opts = {}) {
           if (e.count > band.max) cost += (e.count - band.max) * 1000;
           if (band.target && e.count < band.target) cost += (band.target - e.count) * 30;
           // 桜ラストに新人が残る日は2人（教えるため）
-          if (band.store === "桜" && band.end >= 22 && e.newcomers > 0 && e.count < 2)
+          if (band.store === "桜" && band.end === lastEnd && e.newcomers > 0 && e.count < 2)
             cost += 2000;
         }
       }
@@ -743,14 +777,15 @@ function solveShift(staff, hopes, dates, busy, settings, opts = {}) {
       const edges = band.end - band.start > 0.5
         ? [band.start, band.end - 0.5] : [band.start];
       let edgeShort = false;
-      const firstStart = Math.min(...bandsOfDay[d]
-        .filter((b) => b.store === band.store).map((b) => b.start));
+      const storeBands = bandsOfDay[d].filter((b) => b.store === band.store);
+      const firstStart = Math.min(...storeBands.map((b) => b.start));
+      const lastEnd = Math.max(...storeBands.map((b) => b.end));
       for (const t of edges) {
         const e = countAt(d, band, t);
         const when = t === band.start
           ? `${fmtTime(band.start)}の時点で` : `${fmtTime(band.end)}まで残る人が`;
         const critical = (t === band.start && band.start === firstStart) ||
-          (t === band.end - 0.5 && band.end >= 22);
+          (t === band.end - 0.5 && band.end === lastEnd);
         if (e.count < band.min && (critical || e.count === 0)) {
           edgeShort = true;
           shortages.push({ date: dates[d], store: band.store, start: band.start, end: band.end,
@@ -811,7 +846,7 @@ const RULE_LABELS = [
 let settings = {
   colorRules: JSON.parse(JSON.stringify(DEFAULT_COLOR_RULES)),
   bands: JSON.parse(JSON.stringify(DEFAULT_BANDS)),
-  month: "", half: "first", holidays: "", ngPairs: [], selectedDates: [], inputDates: [], selectedDatesInitialized: false,
+  month: "", half: "first", holidays: "", ngPairs: [], selectedDates: [], inputDates: [], selectedDatesInitialized: false, dateHours: {},
   storeNames: { "大阪": "大阪駅", "桜": "桜橋" },
   busyWeekdays: [0, 5, 6], busyDates: "", specialFrom: "", specialTo: "", singleStore: false,
   breaks: JSON.parse(JSON.stringify(DEFAULT_BREAKS)), exclusions: [],
@@ -975,6 +1010,37 @@ function jpHolidays(year) {
   return out;
 }
 
+let hoursEditingDate = null;
+function openHoursEditor(date) {
+  hoursEditingDate = date;
+  const dh = (settings.dateHours || {})[date];
+  const starts = settings.bands.map((b) => b.start), ends = settings.bands.map((b) => b.end);
+  $("hoursTitle").textContent = `${date} の営業時間`;
+  $("hoursOpen").value = dh && dh.open != null ? dh.open : Math.min(...starts);
+  $("hoursClose").value = dh && dh.close != null ? dh.close : Math.max(...ends);
+  $("hoursClosed").checked = !!(dh && dh.closed);
+  $("hoursStatus").textContent = "";
+  $("hoursModal").classList.add("open");
+}
+function closeHoursEditor() { $("hoursModal").classList.remove("open"); hoursEditingDate = null; }
+$("hoursCancel").onclick = closeHoursEditor;
+$("hoursModal").onclick = (e) => { if (e.target === $("hoursModal")) closeHoursEditor(); };
+$("hoursClear").onclick = () => {
+  if (hoursEditingDate && settings.dateHours) delete settings.dateHours[hoursEditingDate];
+  saveSettings(); closeHoursEditor(); periodDates();
+};
+$("hoursSave").onclick = () => {
+  if (!hoursEditingDate) return;
+  const closed = $("hoursClosed").checked;
+  const open = Number($("hoursOpen").value), close = Number($("hoursClose").value);
+  if (!closed && (!(open >= 0) || !(close <= 24) || close <= open)) {
+    setStatus($("hoursStatus"), "閉店は開店より後の時刻にしてください（例: 8〜20）。", false);
+    return;
+  }
+  settings.dateHours = settings.dateHours || {};
+  settings.dateHours[hoursEditingDate] = closed ? { closed: true } : { open, close };
+  saveSettings(); closeHoursEditor(); periodDates();
+};
 function periodDates(datesOverride) {
   if (!settings.selectedDatesInitialized && !datesOverride) {
     settings.selectedDates = halfDates(settings.month, settings.half);
@@ -1032,14 +1098,30 @@ function periodDates(datesOverride) {
         const cls = [dt.getDay() === 0 ? "sun" : dt.getDay() === 6 ? "sat" : "",
           hol ? "hol" : "", selected ? "sel" : "dim"].join(" ");
         const mark = busyOf(s) === "busy" && !hol ? `<span class="hname">繁忙日</span>` : "";
-        html += `<button type="button" class="${cls}" data-cal-date="${s}" aria-pressed="${selected}" title="${selected ? "タップでこの日の作成を解除" : "タップでこの日を作成対象にする"}">${d}${hol ? `<span class="hname">${hol}</span>` : ""}${mark}</button>`;
+        const dh = (settings.dateHours || {})[s];
+        const hoursMark = dh ? `<span class="hname" style="color:#ea580c;font-weight:700">${dh.closed ? "休業" : `${fmtTime(dh.open)}〜${fmtTime(dh.close)}`}</span>` : "";
+        html += `<button type="button" class="${cls}" data-cal-date="${s}" aria-pressed="${selected}" title="${selected ? "タップでこの日の作成を解除" : "タップでこの日を作成対象にする"}。右クリック／長押しで営業時間変更">${d}${hol ? `<span class="hname">${hol}</span>` : ""}${mark}${hoursMark}</button>`;
       }
       html += "</div>";
     }
     cal.innerHTML = html +
-      `<p class="note">青く囲んだ日だけシフトを作ります。もう一度タップすると、その日の作成を解除します。赤い日が祝日です。</p>`;
+      `<p class="note">青く囲んだ日だけシフトを作ります。もう一度タップすると、その日の作成を解除します。右クリック／長押しでその日の営業時間を変更できます。赤い日が祝日です。</p>`;
     cal.querySelectorAll("[data-cal-date]").forEach((btn) => {
+      let pressTimer = null, longPressed = false;
+      btn.oncontextmenu = (e) => { e.preventDefault(); openHoursEditor(btn.dataset.calDate); };
+      btn.onpointerdown = () => {
+        longPressed = false;
+        pressTimer = setTimeout(() => {
+          longPressed = true;
+          openHoursEditor(btn.dataset.calDate);
+        }, 550);
+      };
+      const cancelPress = () => { if (pressTimer) clearTimeout(pressTimer); pressTimer = null; };
+      btn.onpointerup = cancelPress;
+      btn.onpointerleave = cancelPress;
+      btn.onpointercancel = cancelPress;
       btn.onclick = () => {
+        if (longPressed) { longPressed = false; return; }
         const s = btn.dataset.calDate;
         const next = new Set(settings.selectedDates || []);
         if (next.has(s)) next.delete(s); else next.add(s);
@@ -1994,7 +2076,7 @@ function generate() {
       const result = solveShift(staff, hopes || new Map(), dates, busy,
         { bands: settings.bands, colorRules: colorRulesMap(),
           allowNoHope: !!settings.allowNoHope, singleStore: !!settings.singleStore,
-          preferShortShift: settings.preferShortShift !== false,
+          preferShortShift: settings.preferShortShift !== false, dateHours: settings.dateHours || {},
           maxStreak: settings.maxStreak !== false,
           maxStreakDays: settings.maxStreakDays != null ? settings.maxStreakDays : 6,
           lastToMorning: settings.lastToMorning !== false,

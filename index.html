@@ -159,6 +159,8 @@
     <label style="font-size:14px">追加の休日（あれば）</label>
     <input type="text" id="holidays" placeholder="店舗の休業日など 例: 2027-01-02" style="flex:1;min-width:220px">
   </div>
+  <details style="margin-top:12px">
+    <summary style="cursor:pointer;font-weight:600;font-size:15px">繁忙期を設定する</summary>
   <div style="margin-top:12px">
     <div style="font-size:14px;margin-bottom:6px">繁忙日にする曜日</div>
     <div class="row" id="busyWeekdays"></div>
@@ -173,6 +175,7 @@
     <span class="note">この期間は全部「繁忙日」の人数で計算します</span>
   </div>
   <p class="note" id="holidayNote">金・土・日・祝日は「金土日祝」の人数で計算します。祝日は自動で判定します。</p>
+  </details>
   <div class="row" style="margin-top:12px">
     <button id="selectInputDates">Excelの日付を全部選ぶ</button>
     <button id="clearSelectedDates">全部外す</button>

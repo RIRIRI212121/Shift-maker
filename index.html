@@ -2349,17 +2349,48 @@ function resultRows() {
     lastResult.perPerson[i].days, lastResult.perPerson[i].hours]);
   return [head, ...rows];
 }
-function downloadBlob(blob, filename) {
+function downloadBlob(blob, filename, statusEl) {
   const url = URL.createObjectURL(blob);
+  const el = statusEl || $("resultStatus");
+  // Safari等は、非同期処理の後の自動ダウンロードを止めることがある。
+  // その場合でも押せる保存リンクを必ず画面に残す。
+  el.className = "status ok";
+  el.innerHTML = "";
+  const msg = document.createElement("span");
+  msg.textContent = `${filename} を用意しました。自動で保存されない場合は、`;
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = filename;
+  link.textContent = "ここをタップして保存";
+  link.style.cssText = "font-weight:700;text-decoration:underline";
+  el.append(msg, link, document.createTextNode("してください。"));
+  if (navigator.canShare) {
+    const file = new File([blob], filename, { type: blob.type });
+    if (navigator.canShare({ files: [file] })) {
+      const shareBtn = document.createElement("button");
+      shareBtn.textContent = "共有して保存";
+      shareBtn.style.marginLeft = "8px";
+      shareBtn.onclick = () => navigator.share({ files: [file], title: filename }).catch(() => {});
+      el.appendChild(shareBtn);
+    }
+  }
   const a = document.createElement("a");
   a.href = url;
   a.download = filename;
   document.body.appendChild(a);
   a.click();
   a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 4000);
-  setStatus($("resultStatus"),
-    `${filename} をダウンロードしました。見つからない場合はブラウザのダウンロード一覧を確認してください。`, true);
+  setTimeout(() => URL.revokeObjectURL(url), 120000);
+}
+function ensureExcelJS() {
+  if (window.ExcelJS) return Promise.resolve();
+  return new Promise((resolve, reject) => {
+    const s = document.createElement("script");
+    s.src = "https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js";
+    s.onload = () => window.ExcelJS ? resolve() : reject(new Error("Excel出力部品を読み込めませんでした。通信環境を確認してください。"));
+    s.onerror = () => reject(new Error("Excel出力部品を読み込めませんでした。通信環境を確認してください。"));
+    document.head.appendChild(s);
+  });
 }
 const COLOR_FILL = { "社員": "FFC7FF", "青": "66FDFF", "緑": "92D051",
                      "オレンジ": "FFC001", "ピンク新人": "FF97CB", "白": "FFFFFF" };
@@ -2399,6 +2430,8 @@ function gridRows(storePrefix) {
 $("dlXlsx").onclick = async () => {
   try {
     if (!lastResult) throw new Error("先にシフトを作ってください。");
+    setStatus($("resultStatus"), "Excelを用意しています…", true);
+    await ensureExcelJS();
     const wb = new ExcelJS.Workbook();
     const ws = wb.addWorksheet((settings.singleStore ? storeLabel("大阪") : storeLabel("大阪") + storeLabel("桜")).slice(0, 31));
     const rows = gridRows();
@@ -2458,17 +2491,17 @@ $("dlXlsx").onclick = async () => {
       });
     }
     // 凡例
-    ws.mergeCells(1, 3, 1, 6);
+    if (nCols >= 6) ws.mergeCells(1, 3, 1, Math.min(6, nCols - 2));
     const leg1 = ws.getCell(1, 3);
     leg1.value = `白＝${storeLabel("大阪")}`;
     leg1.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFFFFFFF" } };
     leg1.alignment = { horizontal: "center", vertical: "middle" };
-    ws.mergeCells(1, 7, 1, 10);
+    if (nCols >= 10) ws.mergeCells(1, 7, 1, Math.min(10, nCols - 2));
     const leg2 = ws.getCell(1, 7);
     leg2.value = `ピンク＝${storeLabel("桜")}`;
     leg2.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFF4A6E8" } };
     leg2.alignment = { horizontal: "center", vertical: "middle" };
-    ws.mergeCells(1, 11, 1, 16);
+    if (nCols >= 14) ws.mergeCells(1, 11, 1, Math.min(16, nCols - 2));
     const leg3 = ws.getCell(1, 11);
     leg3.value = "黄色＝希望が削られた日";
     leg3.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFFFFF00" } };
@@ -2521,6 +2554,7 @@ $("dlXlsx").onclick = async () => {
 $("dlHopes").onclick = async () => {
   try {
     if (!staff.length) throw new Error("先に名簿のExcelを入れてください。");
+    await ensureExcelJS();
     const { dates } = periodDates();
     const [y, m] = (dates[0] || settings.month).split("-").map(Number);
     const dow = ["日", "月", "火", "水", "木", "金", "土"];
@@ -2589,7 +2623,7 @@ $("dlHopes").onclick = async () => {
     });
     const buf = await wb.xlsx.writeBuffer();
     downloadBlob(new Blob([buf], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }),
-      `希望入力_${dates[0]}_${dates[dates.length - 1]}.xlsx`);
+      `希望入力_${dates[0]}_${dates[dates.length - 1]}.xlsx`, $("fileStatus"));
   } catch (e) {
     setStatus($("fileStatus"), "ダウンロードできませんでした：" + e.message, false);
   }

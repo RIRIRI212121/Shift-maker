@@ -212,6 +212,10 @@
       </p>
     </div>
     <p style="margin:12px 0 0">
+      <label class="chk"><input type="checkbox" id="preferShortShift">
+      できるだけ5.5時間以内にする（6時間以上は休憩が要るため）</label>
+    </p>
+    <p style="margin:12px 0 0">
       <label class="chk"><input type="checkbox" id="allowNoHope">
       希望のない日にも入れる（不足を埋めるため。初期設定はオフ＝希望の中だけで組む）</label>
     </p>
@@ -369,6 +373,9 @@ for (const store of ["大阪", "桜"]) {
     [12, 17], [12, 18], [12, 19], [13, 17.5], [13, 19],
     [14, 19], [14, 22.5], [15, 19], [15, 22.5], [16, 22],
     [16.5, 22.5], [17.5, 22.5],
+    // 6時間で休憩が要る店が多いので、5.5時間ちょうどの候補も用意する
+    [8, 13.5], [9, 14.5], [10, 15.5], [11, 16.5], [11.5, 17],
+    [13, 18.5], [14, 19.5], [15, 20.5], [16, 21.5], [17, 22.5],
   ]) {
     if (!PATTERNS.some((p) => p.store === store && p.start === start && p.end === end))
       PATTERNS.push({ store, name: `${start}-${end}`, start, end });
@@ -409,7 +416,7 @@ const DEFAULT_COLOR_RULES = {
 
 const DEFAULT_BREAKS = [
   { overHours: 9, breakMin: 60 },
-  { overHours: 6.75, breakMin: 45 },
+  { overHours: 6, breakMin: 45 },
 ];
 function actualHours(p, breaks) {
   const span = p.end - p.start;
@@ -618,6 +625,10 @@ function solveShift(staff, hopes, dates, busy, settings, opts = {}) {
         if (person.hopeOff.has(dates[d])) cost += 40;
         const rp2 = (settings.rolePrefs || {})[person.name];
         if (rp2 && rp2[PATTERNS[pi].store] === "sub") cost += 80;
+        // 6時間以上は休憩が要るので、できるだけ5.5時間以内に寄せる
+        const span = PATTERNS[pi].end - PATTERNS[pi].start;
+        if (settings.preferShortShift !== false && span > 5.5)
+          cost += (span - 5.5) * (settings.shortShiftPenalty != null ? settings.shortShiftPenalty : 40);
         if (d + 1 < D && Date.parse(dates[d + 1] + "T00:00:00Z") - Date.parse(dates[d] + "T00:00:00Z") === 86400000 &&
             assign[i][d + 1] >= 0 && PATTERNS[pi].end >= 22 && PATTERNS[assign[i][d + 1]].start <= 9.5 &&
             settings.lastToMorning !== false) cost += 5000;
@@ -1109,6 +1120,16 @@ $("maxStreakDays").onchange = () => {
 $("lastToMorningOn").checked = settings.lastToMorning !== false;
 $("lastToMorningOn").onchange = () => {
   settings.lastToMorning = $("lastToMorningOn").checked;
+  saveSettings();
+};
+// 旧初期値の休憩設定（6.75時間以上で45分）は、実態に合わせて6時間以上に直す
+if (JSON.stringify(settings.breaks) === JSON.stringify([{ overHours: 9, breakMin: 60 }, { overHours: 6.75, breakMin: 45 }])) {
+  settings.breaks = [{ overHours: 9, breakMin: 60 }, { overHours: 6, breakMin: 45 }];
+  saveSettings();
+}
+$("preferShortShift").checked = settings.preferShortShift !== false;
+$("preferShortShift").onchange = () => {
+  settings.preferShortShift = $("preferShortShift").checked;
   saveSettings();
 };
 $("allowNoHope").checked = !!settings.allowNoHope;
@@ -1973,6 +1994,7 @@ function generate() {
       const result = solveShift(staff, hopes || new Map(), dates, busy,
         { bands: settings.bands, colorRules: colorRulesMap(),
           allowNoHope: !!settings.allowNoHope, singleStore: !!settings.singleStore,
+          preferShortShift: settings.preferShortShift !== false,
           maxStreak: settings.maxStreak !== false,
           maxStreakDays: settings.maxStreakDays != null ? settings.maxStreakDays : 6,
           lastToMorning: settings.lastToMorning !== false,

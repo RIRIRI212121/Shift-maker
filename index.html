@@ -86,6 +86,10 @@
   .tablewrap tr.shortagerow td.name{background:#dc2626;color:#fff;font-weight:700}
   .cal{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;max-width:560px}
   .cal div{border:1px solid var(--line);border-radius:8px;padding:5px 6px;font-size:12.5px;min-height:34px}
+  .cal button{font:inherit;text-align:left;border:1px solid var(--line);border-radius:8px;padding:5px 6px;font-size:12.5px;min-height:42px;background:#fff;cursor:pointer;color:inherit}
+  .cal button.sel{box-shadow:inset 0 0 0 2px var(--accent);background:#eff6ff;font-weight:700}
+  .cal button.dim{opacity:.45}
+  .caltitle{font-weight:700;margin:14px 0 6px}
   .cal .dow{text-align:center;font-weight:700;min-height:0;background:#f8fafc}
   .cal .sat{color:#2563eb}.cal .sun,.cal .hol{color:#dc2626}
   .cal .hol{background:#fef2f2;font-weight:700}
@@ -143,7 +147,7 @@
 
 <section>
   <h2><span class="step">2</span>期間を確認する</h2>
-  <p class="hint">希望Excelを入れると、希望の日付に合わせて自動で設定します。違うときだけ変えてください。</p>
+  <p class="hint">Excelに入っている日付が最初から青く選ばれます。作らない日はカレンダーをタップして外してください。もう一度タップすると戻ります。</p>
   <div class="row">
     <input type="month" id="month">
     <span class="seg">
@@ -169,6 +173,11 @@
     <span class="note">この期間は全部「繁忙日」の人数で計算します</span>
   </div>
   <p class="note" id="holidayNote">金・土・日・祝日は「金土日祝」の人数で計算します。祝日は自動で判定します。</p>
+  <div class="row" style="margin-top:12px">
+    <button id="selectInputDates">Excelの日付を全部選ぶ</button>
+    <button id="clearSelectedDates">全部外す</button>
+    <span class="note" id="selectedDatesNote"></span>
+  </div>
   <div id="calendar" style="margin-top:12px"></div>
 </section>
 
@@ -609,8 +618,8 @@ function solveShift(staff, hopes, dates, busy, settings, opts = {}) {
         if (person.hopeOff.has(dates[d])) cost += 40;
         const rp2 = (settings.rolePrefs || {})[person.name];
         if (rp2 && rp2[PATTERNS[pi].store] === "sub") cost += 80;
-        if (d + 1 < D && assign[i][d + 1] >= 0 &&
-            PATTERNS[pi].end >= 22 && PATTERNS[assign[i][d + 1]].start <= 9.5 &&
+        if (d + 1 < D && Date.parse(dates[d + 1] + "T00:00:00Z") - Date.parse(dates[d] + "T00:00:00Z") === 86400000 &&
+            assign[i][d + 1] >= 0 && PATTERNS[pi].end >= 22 && PATTERNS[assign[i][d + 1]].start <= 9.5 &&
             settings.lastToMorning !== false) cost += 5000;
       } else if (hopeDates[i].has(d)) {
         cost += 25; // 希望を削った
@@ -627,13 +636,16 @@ function solveShift(staff, hopes, dates, busy, settings, opts = {}) {
       cost += (hours - person.maxPeriodHours) * 200;
     // 連勤・週40時間・7日に1日休み
     let streak = person.prevStreak || 0;
+    const dayNums = dates.map((s) => Date.parse(s + "T00:00:00Z") / 86400000);
     for (let d = 0; d < D; d++) {
+      if (d > 0 && dayNums[d] - dayNums[d - 1] > 1) streak = 0;
       streak = assign[i][d] >= 0 ? streak + 1 : 0;
       const maxStreak = settings.maxStreakDays != null ? settings.maxStreakDays : 6;
       if (settings.maxStreak !== false && streak > maxStreak)
         cost += (streak - maxStreak) * 5000;
       let week = 0;
-      for (let k = Math.max(0, d - 6); k <= d; k++) week += dayHours[k];
+      for (let k = 0; k <= d; k++)
+        if (dayNums[d] - dayNums[k] < 7) week += dayHours[k];
       const cap = person.maxWeeklyHours != null ? Math.min(40, person.maxWeeklyHours) : 40;
       if (week > cap) cost += (week - cap) * 300;
     }
@@ -788,7 +800,7 @@ const RULE_LABELS = [
 let settings = {
   colorRules: JSON.parse(JSON.stringify(DEFAULT_COLOR_RULES)),
   bands: JSON.parse(JSON.stringify(DEFAULT_BANDS)),
-  month: "", half: "first", holidays: "", ngPairs: [],
+  month: "", half: "first", holidays: "", ngPairs: [], selectedDates: [], inputDates: [], selectedDatesInitialized: false,
   storeNames: { "大阪": "大阪駅", "桜": "桜橋" },
   busyWeekdays: [0, 5, 6], busyDates: "", specialFrom: "", specialTo: "", singleStore: false,
   breaks: JSON.parse(JSON.stringify(DEFAULT_BREAKS)), exclusions: [],
@@ -852,9 +864,43 @@ function renderHalf() {
   $("halfSecond").className = settings.half === "second" ? "on" : "";
 }
 renderHalf();
-$("halfFirst").onclick = () => { settings.half = "first"; renderHalf(); saveSettings(); periodDates(); };
-$("halfSecond").onclick = () => { settings.half = "second"; renderHalf(); saveSettings(); periodDates(); };
-$("month").onchange = () => { settings.month = $("month").value; saveSettings(); periodDates(); };
+const dateKey = (y, m, d) => `${y}-${String(m).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
+function halfDates(month, half) {
+  const [y, m] = month.split("-").map(Number);
+  const lastDay = new Date(y, m, 0).getDate();
+  const from = half === "first" ? 1 : 16;
+  const to = half === "first" ? 15 : lastDay;
+  return Array.from({ length: to - from + 1 }, (_, i) => dateKey(y, m, from + i));
+}
+function setSelectedDates(dates, inputDates) {
+  settings.selectedDatesInitialized = true;
+  settings.selectedDates = [...new Set(dates || [])].sort();
+  if (inputDates) settings.inputDates = [...new Set(inputDates)].sort();
+  if (settings.selectedDates.length) {
+    settings.month = settings.selectedDates[0].slice(0, 7);
+    $("month").value = settings.month;
+  }
+  saveSettings();
+  periodDates();
+}
+function selectHalf(half) {
+  settings.half = half;
+  renderHalf();
+  setSelectedDates(halfDates(settings.month, half));
+}
+$("halfFirst").onclick = () => selectHalf("first");
+$("halfSecond").onclick = () => selectHalf("second");
+$("month").onchange = () => {
+  settings.month = $("month").value;
+  saveSettings();
+  periodDates();
+};
+$("selectInputDates").onclick = () => {
+  const dates = (settings.inputDates && settings.inputDates.length)
+    ? settings.inputDates : halfDates(settings.month, settings.half);
+  setSelectedDates(dates, dates);
+};
+$("clearSelectedDates").onclick = () => setSelectedDates([]);
 $("holidays").onchange = () => { settings.holidays = $("holidays").value; saveSettings(); periodDates(); };
 $("busyDates").value = settings.busyDates || "";
 $("busyDates").onchange = () => { settings.busyDates = $("busyDates").value; saveSettings(); periodDates(); };
@@ -918,53 +964,83 @@ function jpHolidays(year) {
   return out;
 }
 
-function periodDates() {
-  const [y, m] = settings.month.split("-").map(Number);
-  const lastDay = new Date(y, m, 0).getDate();
-  const from = settings.half === "first" ? 1 : 16;
-  const to = settings.half === "first" ? 15 : lastDay;
-  const dates = [], busy = [], autoHolidays = [];
-  const jp = jpHolidays(y);
+function periodDates(datesOverride) {
+  if (!settings.selectedDatesInitialized && !datesOverride) {
+    settings.selectedDates = halfDates(settings.month, settings.half);
+    settings.selectedDatesInitialized = true;
+  }
+  const dates = [...new Set(datesOverride || settings.selectedDates || [])].sort();
+  const busy = [], autoHolidays = [];
   const extra = new Set((settings.holidays || "").split(/[,、\s]+/).filter(Boolean));
   const busyDates = new Set((settings.busyDates || "").split(/[,、\s]+/).filter(Boolean));
   const busyWd = settings.busyWeekdays || [0, 5, 6];
-  for (let d = from; d <= to; d++) {
-    const dt = new Date(y, m - 1, d);
-    const s = `${y}-${String(m).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
-    dates.push(s);
-    if (jp.has(s)) autoHolidays.push(`${m}/${d} ${jp.get(s)}`);
+  const holidayCache = {};
+  const holidaysFor = (y) => holidayCache[y] || (holidayCache[y] = jpHolidays(y));
+  const busyOf = (s) => {
+    const dt = new Date(s + "T00:00:00");
+    const jp = holidaysFor(dt.getFullYear());
     if (settings.specialFrom && settings.specialTo &&
-        s >= settings.specialFrom && s <= settings.specialTo) busy.push("busy");
-    else if (busyWd.includes(dt.getDay()) || jp.has(s) || extra.has(s) || busyDates.has(s))
-      busy.push("busy");
-    else busy.push("weekday");
+        s >= settings.specialFrom && s <= settings.specialTo) return "busy";
+    return (busyWd.includes(dt.getDay()) || jp.has(s) || extra.has(s) || busyDates.has(s))
+      ? "busy" : "weekday";
+  };
+  for (const s of dates) {
+    const dt = new Date(s + "T00:00:00");
+    const jp = holidaysFor(dt.getFullYear());
+    if (jp.has(s)) autoHolidays.push(`${dt.getMonth() + 1}/${dt.getDate()} ${jp.get(s)}`);
+    busy.push(busyOf(s));
   }
   const note = $("holidayNote");
   if (note) note.textContent = "繁忙日に設定した曜日・祝日・指定日・繁忙期間は、全部「繁忙日」の人数で計算します。" +
-    (autoHolidays.length ? `この期間の祝日（自動判定）：${autoHolidays.join("、")}` : "この期間に祝日はありません。");
+    (autoHolidays.length ? `選んだ期間の祝日（自動判定）：${autoHolidays.join("、")}` : "選んだ期間に祝日はありません。");
+  const selNote = $("selectedDatesNote");
+  if (selNote) {
+    selNote.textContent = dates.length
+      ? `作成対象：${dates[0]}〜${dates[dates.length - 1]}（${dates.length}日）`
+      : "作成対象が選ばれていません。カレンダーで日付をタップしてください。";
+  }
   const cal = $("calendar");
-  if (cal) {
+  if (cal && !datesOverride) {
+    const months = new Set([settings.month]);
+    for (const s of [...(settings.inputDates || []), ...dates]) months.add(s.slice(0, 7));
     const dow = ["日", "月", "火", "水", "木", "金", "土"];
-    let html = `<div class="cal">` + dow.map((d, i) =>
-      `<div class="dow${i === 0 ? " sun" : i === 6 ? " sat" : ""}">${d}</div>`).join("");
-    const firstDow = new Date(y, m - 1, 1).getDay();
-    for (let i = 0; i < firstDow; i++) html += `<div class="dim"></div>`;
-    for (let d = 1; d <= lastDay; d++) {
-      const dt = new Date(y, m - 1, d);
-      const s = `${y}-${String(m).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
-      const hol = jp.get(s);
-      const cls = [dt.getDay() === 0 ? "sun" : dt.getDay() === 6 ? "sat" : "",
-        hol ? "hol" : "", d >= from && d <= to ? "sel" : "dim"].join(" ");
-      const dtype = d >= from && d <= to ? busy[d - from] : null;
-      const mark = dtype === "busy" && !hol ? `<span class="hname">繁忙日</span>` : "";
-      html += `<div class="${cls}">${d}${hol ? `<span class="hname">${hol}</span>` : ""}${mark}</div>`;
+    let html = "";
+    for (const month of [...months].sort()) {
+      const [y, m] = month.split("-").map(Number);
+      const lastDay = new Date(y, m, 0).getDate();
+      const jp = holidaysFor(y);
+      html += `<div class="caltitle">${y}年${m}月</div><div class="cal">` + dow.map((d, i) =>
+        `<div class="dow${i === 0 ? " sun" : i === 6 ? " sat" : ""}">${d}</div>`).join("");
+      const firstDow = new Date(y, m - 1, 1).getDay();
+      for (let i = 0; i < firstDow; i++) html += `<div class="dim"></div>`;
+      for (let d = 1; d <= lastDay; d++) {
+        const dt = new Date(y, m - 1, d);
+        const s = dateKey(y, m, d);
+        const hol = jp.get(s);
+        const selected = dates.includes(s);
+        const cls = [dt.getDay() === 0 ? "sun" : dt.getDay() === 6 ? "sat" : "",
+          hol ? "hol" : "", selected ? "sel" : "dim"].join(" ");
+        const mark = busyOf(s) === "busy" && !hol ? `<span class="hname">繁忙日</span>` : "";
+        html += `<button type="button" class="${cls}" data-cal-date="${s}" aria-pressed="${selected}" title="${selected ? "タップでこの日の作成を解除" : "タップでこの日を作成対象にする"}">${d}${hol ? `<span class="hname">${hol}</span>` : ""}${mark}</button>`;
+      }
+      html += "</div>";
     }
-    cal.innerHTML = html + "</div>" +
-      `<p class="note">枠で囲んだ期間を作成します。赤い日が祝日です。</p>`;
+    cal.innerHTML = html +
+      `<p class="note">青く囲んだ日だけシフトを作ります。もう一度タップすると、その日の作成を解除します。赤い日が祝日です。</p>`;
+    cal.querySelectorAll("[data-cal-date]").forEach((btn) => {
+      btn.onclick = () => {
+        const s = btn.dataset.calDate;
+        const next = new Set(settings.selectedDates || []);
+        if (next.has(s)) next.delete(s); else next.add(s);
+        settings.selectedDates = [...next].sort();
+        settings.selectedDatesInitialized = true;
+        saveSettings();
+        periodDates();
+      };
+    });
   }
   return { dates, busy };
 }
-
 periodDates();
 
 // ---- 条件テーブル ----
@@ -1301,10 +1377,11 @@ function parseGridSheet(wb) {
     let score = entryCount;
     if (sheetName.includes("希望")) score += 100000;
     score += Number(dates[dates.length - 1].slice(0, 4)) * 1000;
-    candidates.push({ rows, score });
+    candidates.push({ rows, dates, score });
   }
   if (!candidates.length) return null;
   candidates.sort((a, b) => b.score - a.score);
+  candidates[0].rows.dates = candidates[0].dates;
   return candidates[0].rows;
 }
 
@@ -1350,6 +1427,21 @@ function loadWorkbook(wb, fileName) {
       }
       hopes.set(name, m);
       merged += m.size;
+    }
+    const submittedDates = [];
+    for (const s of submitted.values()) {
+      if (!s.from || !s.to) continue;
+      const cur = new Date(s.from + "T00:00:00");
+      const last = new Date(s.to + "T00:00:00");
+      while (cur <= last && submittedDates.length < 62) {
+        submittedDates.push(dateKey(cur.getFullYear(), cur.getMonth() + 1, cur.getDate()));
+        cur.setDate(cur.getDate() + 1);
+      }
+    }
+    if (submittedDates.length) {
+      setSelectedDates(
+        [...new Set([...(settings.selectedDates || []), ...submittedDates])],
+        [...new Set([...(settings.inputDates || []), ...submittedDates])]);
     }
     renderNg();
     $("dlHopes").style.display = "";
@@ -1436,29 +1528,14 @@ function loadWorkbook(wb, fileName) {
     }
     if (bands.length) { settings.bands = bands; renderBands(); saveSettings(); }
   }
-  // 希望の日付から期間（月・前半/後半）を自動で合わせる
+  // Excelに入っている日付を、そのまま作成対象にする
   let periodText = "";
-  const monthCount = {}, halfCount = { first: 0, second: 0 };
-  for (const m of hopes.values()) {
-    for (const date of m.keys()) {
-      monthCount[date.slice(0, 7)] = (monthCount[date.slice(0, 7)] || 0) + 1;
-    }
-  }
-  const topMonth = Object.entries(monthCount).sort((a, b) => b[1] - a[1])[0];
-  if (topMonth) {
-    for (const m of hopes.values()) {
-      for (const date of m.keys()) {
-        if (date.startsWith(topMonth[0]))
-          halfCount[Number(date.slice(8)) <= 15 ? "first" : "second"]++;
-      }
-    }
-    settings.month = topMonth[0];
-    settings.half = halfCount.first >= halfCount.second ? "first" : "second";
-    $("month").value = settings.month;
-    renderHalf();
-    saveSettings();
-    periodDates();
-    periodText = `。期間は${settings.month.replace("-", "年")}月${settings.half === "first" ? "前半" : "後半"}に自動で合わせました`;
+  const hopeDates = [...hopes.values()].flatMap((m) => [...m.keys()]);
+  const inputDates = [...new Set((grid && grid.dates && grid.dates.length)
+    ? grid.dates : hopeDates)].sort();
+  if (inputDates.length) {
+    setSelectedDates(inputDates, inputDates);
+    periodText = `。作成対象はExcelの日付 ${inputDates[0]}〜${inputDates[inputDates.length - 1]}（${inputDates.length}日）に合わせました`;
   }
   const byColor = {};
   for (const p of staff) byColor[p.color] = (byColor[p.color] || 0) + 1;
@@ -1602,7 +1679,7 @@ function renderOcrConfirm(fileName) {
       <td><select data-ocr-color="${i}">${settings.categories.map((c) => c.key).map((c) =>
         `<option${c === r.color ? " selected" : ""}>${c}</option>`).join("")}</select></td>
       <td>${r.pairs.length}件</td></tr>`).join("")}</tbody></table></div>`;
-  const [y, m] = settings.month.split("-").map(Number);
+  const [y, m] = (dates[0] || settings.month).split("-").map(Number);
   $("ocrStart").value = `${y}-${String(m).padStart(2, "0")}-${String(ocrRows.startDay).padStart(2, "0")}`;
   $("ocrApply").onclick = () => {
     const start = new Date($("ocrStart").value + "T00:00:00");
@@ -1627,16 +1704,17 @@ function renderOcrConfirm(fileName) {
       hopes.set(name, map);
     });
     settings.roster = staff.map((p) => ({ name: p.name, color: p.color }));
-    // 期間を希望に合わせる
+    // 写真の日付範囲を作成対象にする
     const allDates = [...hopes.values()].flatMap((m) => [...m.keys()]).sort();
     if (allDates.length) {
-      settings.month = allDates[Math.floor(allDates.length / 2)].slice(0, 7);
-      const first = allDates.filter((d) => d.startsWith(settings.month) && Number(d.slice(8)) <= 15).length;
-      const second = allDates.filter((d) => d.startsWith(settings.month) && Number(d.slice(8)) > 15).length;
-      settings.half = first >= second ? "first" : "second";
-      $("month").value = settings.month;
-      renderHalf();
-      periodDates();
+      const inputDates = [];
+      const cur = new Date(allDates[0] + "T00:00:00");
+      const last = new Date(allDates[allDates.length - 1] + "T00:00:00");
+      while (cur <= last) {
+        inputDates.push(dateKey(cur.getFullYear(), cur.getMonth() + 1, cur.getDate()));
+        cur.setDate(cur.getDate() + 1);
+      }
+      setSelectedDates(inputDates, inputDates);
     }
     saveSettings();
     locks.clear();
@@ -1882,6 +1960,11 @@ function generate() {
   const budgetMs = (Number($("thinkTime").value) || 10) * 1000;
   const started = Date.now();
   const { dates, busy } = periodDates();
+  if (!dates.length) {
+    setStatus($("genStatus"), "作成する日が選ばれていません。カレンダーで日付をタップしてください。", false);
+    btn.disabled = false;
+    return;
+  }
   lastDates = dates;
   let best = null, tries = 0;
   const score = (r) => r.shortages.length * 100000 + r.cost;
@@ -1960,7 +2043,9 @@ function renderResult(dates, busy) {
   let html = "<thead><tr><th>名前</th><th>色</th>" + dates.map((date, d) => {
     const dt = new Date(date + "T00:00:00");
     const sh = shortageByDate[date] || 0;
-    return `<th class="date${busy[d] !== "weekday" ? " busy" : ""}${sh ? " shortage" : ""}" data-date="${date}" title="${sh ? `不足${sh}件。` : ""}クリックでこの日全部をロック">${Number(date.slice(8))}日(${dow[dt.getDay()]})${sh ? `<br>⚠不足${sh}` : ""}</th>`;
+    const label = new Set(dates.map((x) => x.slice(0, 7))).size > 1
+      ? `${Number(date.slice(5, 7))}/${Number(date.slice(8))}` : `${Number(date.slice(8))}日`;
+    return `<th class="date${busy[d] !== "weekday" ? " busy" : ""}${sh ? " shortage" : ""}" data-date="${date}" title="${sh ? `不足${sh}件。` : ""}クリックでこの日全部をロック">${label}(${dow[dt.getDay()]})${sh ? `<br>⚠不足${sh}` : ""}</th>`;
   }).join("") + "<th>日数</th><th>時間</th></tr></thead><tbody>";
   staff.forEach((p, i) => {
     html += `<tr><td class="name" data-name="${p.name}" title="クリックでこの人の行全部をロック">${p.name}</td><td><span class="chip" style="background:${catHex(p.color)}">${catLabel(p.color)}</span></td>` +
@@ -2143,12 +2228,12 @@ $("resultTable").addEventListener("click", (ev) => {
       else if (!locks.has(`${p.name}|${date}`)) toggle(p.name, date);
     }
   } else return;
-  renderResult(lastDates, periodDates().busy);
+  renderResult(lastDates, periodDates(lastDates).busy);
 });
 $("clearLocks").onclick = () => {
   const n = locks.size;
   locks.clear();
-  if (lastResult && lastDates) renderResult(lastDates, periodDates().busy);
+  if (lastResult && lastDates) renderResult(lastDates, periodDates(lastDates).busy);
   setStatus($("resultStatus"), n
     ? `ロックを全部外しました（${n}セル）。`
     : "ロック中のセルはありませんでした。", true);
@@ -2186,7 +2271,7 @@ function shortageText(date) {
 }
 // 元のシフト表と同じ並び（名前・日付・開始/終了・不足行）の行データ
 function gridRows(storePrefix) {
-  const [y, m] = settings.month.split("-").map(Number);
+  const [y, m] = (dates[0] || settings.month).split("-").map(Number);
   const dow = ["日", "月", "火", "水", "木", "金", "土"];
   const rows = [];
   const title = settings.singleStore ? storeLabel("大阪") : storeLabel("大阪") + storeLabel("桜");
@@ -2324,7 +2409,7 @@ $("dlXlsx").onclick = async () => {
     }));
     const buf = await wb.xlsx.writeBuffer();
     downloadBlob(new Blob([buf], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }),
-      `シフト_${settings.month}_${settings.half === "first" ? "前半" : "後半"}.xlsx`);
+      `シフト_${lastDates[0]}_${lastDates[lastDates.length - 1]}.xlsx`);
   } catch (e) {
     setStatus($("resultStatus"), "ダウンロードできませんでした：" + e.message, false);
   }
@@ -2333,7 +2418,7 @@ $("dlHopes").onclick = async () => {
   try {
     if (!staff.length) throw new Error("先に名簿のExcelを入れてください。");
     const { dates } = periodDates();
-    const [y, m] = settings.month.split("-").map(Number);
+    const [y, m] = (dates[0] || settings.month).split("-").map(Number);
     const dow = ["日", "月", "火", "水", "木", "金", "土"];
     const title = settings.singleStore ? storeLabel("大阪") : storeLabel("大阪") + storeLabel("桜");
     const wb = new ExcelJS.Workbook();
@@ -2357,7 +2442,7 @@ $("dlHopes").onclick = async () => {
     dates.forEach((d, di) => {
       const day = new Date(d + "T00:00:00").getDay();
       const color = day === 6 ? "FF0000FF" : day === 0 ? "FFFF0000" : "FF000000";
-      put(2, 3 + di * 2, Number(d.slice(8))).font = { bold: true, color: { argb: color } };
+      put(2, 3 + di * 2, d.slice(0, 7) === dates[0].slice(0, 7) ? Number(d.slice(8)) : `${Number(d.slice(5, 7))}/${Number(d.slice(8))}`).font = { bold: true, color: { argb: color } };
       put(3, 3 + di * 2, dow[day]).font = { color: { argb: color } };
       ws.mergeCells(2, 3 + di * 2, 2, 4 + di * 2);
       ws.mergeCells(3, 3 + di * 2, 3, 4 + di * 2);
@@ -2400,7 +2485,7 @@ $("dlHopes").onclick = async () => {
     });
     const buf = await wb.xlsx.writeBuffer();
     downloadBlob(new Blob([buf], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }),
-      `希望入力_${settings.month}_${settings.half === "first" ? "前半" : "後半"}.xlsx`);
+      `希望入力_${dates[0]}_${dates[dates.length - 1]}.xlsx`);
   } catch (e) {
     setStatus($("fileStatus"), "ダウンロードできませんでした：" + e.message, false);
   }
@@ -2414,7 +2499,7 @@ $("dlCsv").onclick = () => {
     };
     const csv = "\ufeff" + gridRows(true).map((r) => r.map(esc).join(",")).join("\n");
     downloadBlob(new Blob([csv], { type: "text/csv" }),
-      `シフト_${settings.month}_${settings.half === "first" ? "前半" : "後半"}.csv`);
+      `シフト_${lastDates[0]}_${lastDates[lastDates.length - 1]}.csv`);
   } catch (e) {
     setStatus($("resultStatus"), "ダウンロードできませんでした：" + e.message, false);
   }

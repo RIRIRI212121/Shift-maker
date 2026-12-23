@@ -135,6 +135,7 @@
 </head>
 <body>
 <header>
+  <button id="settingsBtn">⚙ 設定</button>
   <button id="helpBtn">？ 使い方</button>
   <h1><svg width="34" height="34" viewBox="0 0 64 64" aria-hidden="true" style="vertical-align:-6px;margin-right:8px"><rect x="2" y="2" width="60" height="60" rx="14" fill="#2563eb"/><rect x="12" y="16" width="40" height="36" rx="5" fill="#fff"/><rect x="12" y="16" width="40" height="10" rx="5" fill="#93c5fd"/><circle cx="21" cy="13" r="3.5" fill="#1d4ed8"/><circle cx="43" cy="13" r="3.5" fill="#1d4ed8"/><path d="M20 40l8 8 16-16" stroke="#2563eb" stroke-width="6" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>シフピタ</h1>
   <p>希望Excelを入れて、ボタンを押すだけ。条件と人数はこの端末に保存されます。</p>
@@ -399,18 +400,19 @@
   </select>
   <span class="note">長く考えるほど、不足が少ない案を探します</span>
 </div>
-<section>
-  <details>
-    <summary>設定の引き継ぎ（別の端末へ）</summary>
-    <p class="hint" style="margin-top:8px">設定はこの端末に保存されます。店長のPCとスマホなど、別の端末でも同じ設定を使いたい時は、このQRコードをその端末で読み取るか、リンクをコピーして開いてください。</p>
+<div class="modal" id="settingsModal">
+  <div class="modalbox">
+    <h2>設定</h2>
+    <p class="sub">設定はこの端末に保存されます。店長のPCとスマホなど、別の端末でも同じ設定を使いたい時は、引き継ぎQRをその端末で読み取るか、リンクをコピーして開いてください。</p>
     <div id="settingsQr" style="margin:12px 0"></div>
     <div class="row">
       <button id="makeSettingsQr">引き継ぎQRを作る</button>
       <button id="copySettingsLink" style="display:none">リンクをコピー</button>
     </div>
     <div class="status" id="settingsStatus"></div>
-  </details>
-</section>
+    <button class="primary" id="settingsClose" style="margin-top:14px">閉じる</button>
+  </div>
+</div>
 
 <button class="primary" id="generate">シフトを作る</button>
 <div class="status" id="genStatus"></div>
@@ -2414,6 +2416,11 @@ $("copySettingsLink").onclick = async () => {
     setStatus($("fileStatus"), "設定の引き継ぎに失敗しました。QRをもう一度読み取ってください。", false);
   }
 })();
+$("settingsBtn").onclick = () => $("settingsModal").classList.add("open");
+$("settingsClose").onclick = () => $("settingsModal").classList.remove("open");
+$("settingsModal").onclick = (e) => {
+  if (e.target === $("settingsModal")) $("settingsModal").classList.remove("open");
+};
 $("generate").onclick = generate;
 $("regen").onclick = generate;
 

@@ -117,6 +117,13 @@
   .dots span.on{background:var(--accent)}
   .slideNav{display:flex;gap:10px;align-items:center}
   .slideNav .primary{flex:1}
+  .steps{display:flex;gap:6px;margin:0 0 14px}
+  .steps div{flex:1;text-align:center;font-size:12.5px;padding:8px 2px;border-radius:10px;
+    background:#eef2f7;color:var(--muted);border:1px solid var(--line)}
+  .steps div.now{background:#dbeafe;color:#1d4ed8;border-color:#93c5fd;font-weight:700}
+  .steps div.done{background:#dcfce7;color:#15803d;border-color:#86efac}
+  .genbar{height:8px;background:#e2e8f0;border-radius:99px;overflow:hidden;margin-top:8px;display:none}
+  .genbar i{display:block;height:100%;width:0;background:var(--accent);transition:width .3s}
 </style>
 </head>
 <body>
@@ -126,6 +133,11 @@
   <p>希望Excelを入れて、ボタンを押すだけ。条件と人数はこの端末に保存されます。</p>
 </header>
 <main>
+<div class="steps" id="steps">
+  <div id="step1" class="now">① Excelを入れる</div>
+  <div id="step2">② 期間を確認</div>
+  <div id="step3">③ シフトを作る</div>
+</div>
 <div class="modal" id="helpModal">
   <div class="modalbox">
     <div class="slide on">
@@ -199,6 +211,7 @@
     <button id="dlHopes" style="display:none;margin-top:8px">希望を入れたExcelをダウンロード（フォーマット形式）</button>
   <div id="ocrConfirm" style="display:none;margin-top:14px"></div>
   <div class="row" style="margin-top:12px">
+    <button id="dlSample">記入例つき見本Excelをダウンロード</button>
     <button id="dlTemplate">入力用テンプレートをダウンロード</button>
     <button id="demo">ダミーデータで試す</button>
   </div>
@@ -246,7 +259,7 @@
 <section>
   <details id="condDetails">
     <summary>3. 条件（区分ごとの前提）— 普段はそのままでOK</summary>
-    <p class="hint" style="margin-top:8px">どの区分の人に補助がいるか、誰が教えられるか、朝中心・夜中心か、ピンチヒッターかを変更できます。</p>
+    <p class="hint" style="margin-top:8px">色ごとに「補助がいる（新人）」「教えられる」「朝中心」「夜中心」「ピンチヒッター（希望がなくても不足時に呼べる人）」を変更できます。普段はそのままで大丈夫です。</p>
     <div style="overflow-x:auto"><table id="colorTable">
       <thead><tr><th>色</th><th>前提条件</th></tr></thead><tbody></tbody>
     </table></div>
@@ -379,6 +392,7 @@
 </div>
 <button class="primary" id="generate">シフトを作る</button>
 <div class="status" id="genStatus"></div>
+<div class="genbar" id="genBar"><i></i></div>
 
 <section id="result">
   <h2>結果</h2>
@@ -881,7 +895,7 @@ const RULE_LABELS = [
   ["canTeach", "教えられる"],
   ["morning", "朝中心（17時以降は希望時のみ）"],
   ["night", "夜中心（朝は希望時のみ）"],
-  ["pinch", "ピンチヒッター"],
+  ["pinch", "ピンチヒッター（希望がなくても不足時に呼べる）"],
 ];
 
 // ---- 設定（保存される） ----
@@ -939,6 +953,16 @@ let hopes = null;   // Map name -> Map date -> {from,to}
 let lastResult = null, lastDates = null;
 const locks = new Map(); // "名前|日付" -> パターンindex（-1は空白でロック）
 
+function updateSteps() {
+  const loaded = !!(staff && staff.length);
+  const made = !!lastResult;
+  $("step1").className = loaded ? "done" : "now";
+  $("step1").textContent = loaded ? "① Excelを入れる ✓" : "① Excelを入れる";
+  $("step2").className = made ? "done" : loaded ? "now" : "";
+  $("step2").textContent = made ? "② 期間を確認 ✓" : "② 期間を確認";
+  $("step3").className = made ? "done" : "";
+  $("step3").textContent = made ? "③ シフトを作る ✓" : "③ シフトを作る";
+}
 function setStatus(el, msg, ok) {
   el.textContent = msg;
   el.className = "status " + (ok ? "ok" : "err");
@@ -1692,6 +1716,8 @@ function loadWorkbook(wb, fileName) {
   saveSettings();
   locks.clear();
   renderNg();
+  updateSteps();
+  try { $("generate").scrollIntoView({ behavior: "smooth", block: "center" }); } catch (e) {}
 }
 
 // ---- 写真・スクショの読み取り（OCR） ----
@@ -1882,7 +1908,7 @@ async function handleFile(file) {
     const wb = XLSX.read(new Uint8Array(buf), { type: "array", cellDates: true, cellStyles: true });
     loadWorkbook(wb, file.name);
   } catch (e) {
-    setStatus($("fileStatus"), "読み込めませんでした：" + e.message, false);
+    setStatus($("fileStatus"), "読み込めませんでした：" + e.message + "。見本Excelと見比べて、日付の行と名前の列があるか確認してください。", false);
   }
 }
 const drop = $("drop");
@@ -1918,6 +1944,61 @@ function dummyStaff() {
   }
   return out;
 }
+$("dlSample").onclick = async () => {
+  try {
+    await ensureExcelJS();
+    const wb = new ExcelJS.Workbook();
+    const ws = wb.addWorksheet("希望入力");
+    const people = [
+      ["Aさん", "FF66FFFF", [[8,17],null,[9,14.5],[8,17],null,[8,12],null]],
+      ["Bさん", "FF66FFFF", [null,[8,17],[8,17],null,[9,17],null,[8,17]]],
+      ["Cさん", "FF92D050", [[12,22.5],[17,22.5],null,[12,22.5],[17,22.5],[17,22.5],null]],
+      ["Dさん", "FF92D050", [[17,22.5],null,[17,22.5],[17,22.5],null,[12,22.5],[17,22.5]]],
+      ["Eさん", "FFFFC000", [null,[17,22.5],[17,22.5],null,[17,22.5],null,[17,22.5]]],
+      ["Fさん", "FFFF99CC", [[12,17],null,null,[12,17],null,[12,17],null]],
+    ];
+    const nCols = 2 + 7 * 2 + 2;
+    ws.columns = Array.from({ length: nCols }, (_, c) => ({ width: (c < 2 || c >= nCols - 2) ? 9 : 6 }));
+    const put = (r, c, v) => { const cell = ws.getCell(r, c); cell.value = v;
+      cell.alignment = { horizontal: "center", vertical: "middle" }; return cell; };
+    const border = { top: { style: "thin" }, left: { style: "thin" }, bottom: { style: "thin" }, right: { style: "thin" } };
+    put(1, 1, "シフピタ見本（名前と時間を書き換えて使ってください）").font = { bold: true, size: 12 };
+    put(2, 1, "2027年1月").font = { bold: true };
+    put(3, 1, "曜日");
+    const dow = ["日","月","火","水","木","金","土"];
+    for (let d = 0; d < 7; d++) {
+      put(2, 3 + d * 2, d + 1).font = { bold: true };
+      put(3, 3 + d * 2, dow[new Date(2027, 0, d + 1).getDay()]);
+      ws.mergeCells(2, 3 + d * 2, 2, 4 + d * 2);
+      ws.mergeCells(3, 3 + d * 2, 3, 4 + d * 2);
+    }
+    people.forEach(([name, argb, days], i) => {
+      const r = 4 + i;
+      ws.mergeCells(r, 1, r, 2); ws.mergeCells(r, nCols - 1, r, nCols);
+      put(r, 1, name); put(r, nCols - 1, name);
+      const fill = { type: "pattern", pattern: "solid", fgColor: { argb } };
+      for (const c of [1, 2, nCols - 1, nCols]) ws.getCell(r, c).fill = fill;
+      days.forEach((h, d) => { if (!h) return;
+        put(r, 3 + d * 2, h[0]).numFmt = "0.0"; put(r, 4 + d * 2, h[1]).numFmt = "0.0"; });
+    });
+    ws.mergeCells(1, 1, 1, 2); ws.mergeCells(2, 1, 2, 2); ws.mergeCells(3, 1, 3, 2);
+    for (let r = 1; r <= 9; r++) for (let c = 1; c <= nCols; c++) ws.getCell(r, c).border = border;
+    const note = wb.addWorksheet("書き方");
+    [["シフピタ見本Excelの書き方"],
+     ["・名前のセルは能力別に色分け（青=ベテラン、緑=学生、オレンジ=新人、ピンク=入って3ヶ月以内）"],
+     ["・日付の下に、入れる時間を数字で。17時〜22時半なら 17 と 22.5"],
+     ["・空白の日は休み希望として扱います"],
+     ["・長い希望（12〜22.5など）は、その中で何時間か入る形になります"],
+     ["・書き換えたら、このファイルをシフピタに放り込んでください"],
+    ].forEach((row) => note.addRow(row));
+    note.columns = [{ width: 90 }];
+    const buf = await wb.xlsx.writeBuffer();
+    downloadBlob(new Blob([buf], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }),
+      "シフピタ見本Excel.xlsx", $("fileStatus"));
+  } catch (e) {
+    setStatus($("fileStatus"), "見本Excelを作れませんでした：" + e.message + "。通信環境を確認して、もう一度押してください。", false);
+  }
+};
 $("dlTemplate").onclick = () => {
   const wb = XLSX.utils.book_new();
   const roster = (staff || dummyStaff()).map((p) => ({ name: p.name, color: p.color }));
@@ -1953,7 +2034,9 @@ $("demo").onclick = () => {
   }
   locks.clear();
   renderNg();
+  updateSteps();
   setStatus($("fileStatus"), "ダミーデータ（38人）を用意しました。「シフトを作る」を押してください。", true);
+  try { $("generate").scrollIntoView({ behavior: "smooth", block: "center" }); } catch (e) {}
 };
 
 // ---- 休憩の設定 ----
@@ -2129,14 +2212,19 @@ function generate() {
       if (!best || score(result) < score(best)) best = result;
       const remain = Math.max(0, Math.ceil((budgetMs - (Date.now() - started)) / 1000));
       btn.textContent = `考え中… ${tries}案目（不足${best.shortages.length}件が最少）残り約${remain}秒`;
+      setStatus($("genStatus"), `考え中です… 不足が少ない案を探しています（残り約${remain}秒）。このままお待ちください。`, true);
+      const bar = $("genBar"); bar.style.display = "block";
+      bar.querySelector("i").style.width = Math.min(100, (Date.now() - started) / budgetMs * 100) + "%";
       if (Date.now() - started < budgetMs) { setTimeout(step, 10); return; }
       lastResult = best;
+      $("genBar").style.display = "none";
       renderResult(dates, busy);
+      updateSteps();
       setStatus($("genStatus"),
         `${tries}案を比べて、不足が一番少ない案（不足${best.shortages.length}件）を選びました。`, true);
       try { $("result").scrollIntoView({ behavior: "smooth" }); } catch (e) {}
     } catch (e) {
-      setStatus($("genStatus"), "作れませんでした：" + e.message, false);
+      setStatus($("genStatus"), "作れませんでした：" + e.message + "。期間の選択と、時間帯ごとの人数設定を確認してください。", false);
     } finally {
       if (Date.now() - started >= budgetMs) {
         btn.disabled = false;
@@ -2714,7 +2802,7 @@ async function downloadExcel() {
     downloadBlob(new Blob([buf], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }),
       `シフト_${lastDates[0]}_${lastDates[lastDates.length - 1]}.xlsx`);
   } catch (e) {
-    setStatus($("resultStatus"), "ダウンロードできませんでした：" + e.message, false);
+    setStatus($("resultStatus"), "ダウンロードできませんでした：" + e.message + "。もう一度押すか、ブラウザを変えて試してください。", false);
   }
 }
 $("dlXlsx").onclick = downloadExcel;
@@ -2793,7 +2881,7 @@ $("dlHopes").onclick = async () => {
     downloadBlob(new Blob([buf], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }),
       `希望入力_${dates[0]}_${dates[dates.length - 1]}.xlsx`, $("fileStatus"));
   } catch (e) {
-    setStatus($("fileStatus"), "ダウンロードできませんでした：" + e.message, false);
+    setStatus($("fileStatus"), "ダウンロードできませんでした：" + e.message + "。もう一度押すか、ブラウザを変えて試してください。", false);
   }
 };
 $("dlCsv").onclick = () => {
@@ -2807,7 +2895,7 @@ $("dlCsv").onclick = () => {
     downloadBlob(new Blob([csv], { type: "text/csv" }),
       `シフト_${lastDates[0]}_${lastDates[lastDates.length - 1]}.csv`);
   } catch (e) {
-    setStatus($("resultStatus"), "ダウンロードできませんでした：" + e.message, false);
+    setStatus($("resultStatus"), "ダウンロードできませんでした：" + e.message + "。もう一度押すか、ブラウザを変えて試してください。", false);
   }
 };
 </script>

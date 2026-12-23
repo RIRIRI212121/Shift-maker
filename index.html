@@ -217,9 +217,9 @@
   <div class="status" id="fileStatus"></div>
     <button id="dlHopes" style="display:none;margin-top:8px">希望を入れたExcelをダウンロード（フォーマット形式）</button>
   <div id="ocrConfirm" style="display:none;margin-top:14px"></div>
+  <div id="whiteAssign" style="display:none;margin-top:14px"></div>
   <div class="row" style="margin-top:12px">
-    <button id="dlSample">記入例つき見本Excelをダウンロード</button>
-    <button id="dlTemplate">入力用テンプレートをダウンロード</button>
+    <button id="dlSample">記入例つき見本Excelをダウンロード（おすすめ）</button>
     <button id="demo">ダミーデータで試す</button>
   </div>
 </section>
@@ -267,7 +267,7 @@
 
 <section>
   <details id="condDetails">
-    <summary>3. 条件（区分ごとの前提）— 普段はそのままでOK</summary>
+    <summary>設定：色ごとの条件（新人には補助がいる、など）— 普段はそのままでOK</summary>
     <p class="hint" style="margin-top:8px">色ごとに「補助がいる（新人）」「教えられる」「朝中心」「夜中心」「ピンチヒッター（希望がなくても不足時に呼べる人）」を変更できます。普段はそのままで大丈夫です。</p>
     <div style="overflow-x:auto"><table id="colorTable">
       <thead><tr><th>色</th><th>前提条件</th></tr></thead><tbody></tbody>
@@ -308,7 +308,7 @@
 
 <section>
   <details id="bandDetails">
-    <summary>4. 時間帯ごとの人数 — 普段はそのままでOK</summary>
+    <summary>設定：時間帯ごとの人数 — 普段はそのままでOK</summary>
     <p class="hint" style="margin-top:8px">何時から何時まで何人にするかを変えられます。時間は数字で入力（例: 17.5）、人数は −／＋ で調整。時間帯の追加・削除もできます。変更は保存されます。</p>
     <div class="row" style="margin:10px 0">
       <label style="font-size:14px">店舗・持ち場の名前（白）</label>
@@ -325,7 +325,7 @@
 
 <section>
   <details id="ngDetails">
-    <summary>5. 一緒にしない組み合わせ</summary>
+    <summary>設定：一緒にしない組み合わせ</summary>
     <p class="hint" style="margin-top:8px">同じ店で時間が重ならないようにします。Excelを入れた後に選べます。組み合わせはこの端末に保存されます。</p>
     <div class="row">
       <select id="ngA"></select>
@@ -339,7 +339,7 @@
 
 <section>
   <details id="exDetails">
-    <summary>6. この人はここに入らない</summary>
+    <summary>設定：この人はここに入らない</summary>
     <p class="hint" style="margin-top:8px">特定の人を、特定の店舗・時間帯に入れないようにします。Excelを入れた後に選べます。設定はこの端末に保存されます。</p>
     <div class="row">
       <select id="exPerson"></select>
@@ -365,7 +365,7 @@
 
 <section>
   <details id="roleDetails">
-    <summary>7. 持ち場（ホール／キッチンなど）</summary>
+    <summary>設定：持ち場（ホール／キッチンなど）</summary>
     <p class="hint" style="margin-top:8px">居酒屋のホールとキッチンみたいに、2つの場所で役割が分かれる店用です。店舗名を「ホール」「キッチン」に変えて使ってください。人ごとに「メイン／サブ／入らない」を決めます。サブは、人数が足りない時だけ入る想定で、なるべく避けます。Excelを入れた後に選べます。</p>
     <div class="row">
       <select id="rolePerson"></select>
@@ -399,12 +399,26 @@
   </select>
   <span class="note">長く考えるほど、不足が少ない案を探します</span>
 </div>
+<section>
+  <details>
+    <summary>設定の引き継ぎ（別の端末へ）</summary>
+    <p class="hint" style="margin-top:8px">設定はこの端末に保存されます。店長のPCとスマホなど、別の端末でも同じ設定を使いたい時は、このQRコードをその端末で読み取るか、リンクをコピーして開いてください。</p>
+    <div id="settingsQr" style="margin:12px 0"></div>
+    <div class="row">
+      <button id="makeSettingsQr">引き継ぎQRを作る</button>
+      <button id="copySettingsLink" style="display:none">リンクをコピー</button>
+    </div>
+    <div class="status" id="settingsStatus"></div>
+  </details>
+</section>
+
 <button class="primary" id="generate">シフトを作る</button>
 <div class="status" id="genStatus"></div>
 <div class="genbar" id="genBar"><i></i></div>
 
-<section id="result">
+<section id="result" style="display:none">
   <h2>結果</h2>
+  <p class="note" style="margin:0 0 10px">気に入らない所は<b>セルをクリックするとロック</b>できて、「別の案を作る」で残りだけ組み直せます。黄色いセルは希望が削られた日です。</p>
   <div class="cards" id="summaryCards"></div>
   <div id="warnings"></div>
   <div class="row" style="margin:12px 0">
@@ -1756,6 +1770,28 @@ function loadWorkbook(wb, fileName) {
   locks.clear();
   renderNg();
   updateSteps();
+  renderWhiteAssign();
+}
+function renderWhiteAssign() {
+  const box = $("whiteAssign");
+  const whites = (staff || []).filter((p) => p.color === "白");
+  if (!whites.length) { box.style.display = "none"; box.innerHTML = ""; return; }
+  const cats = (settings.categories || []).map((c) => c.name).filter((n) => n !== "白");
+  box.style.display = "";
+  box.innerHTML = `<p class="hint" style="color:#b45309"><b>色分けされていない人が${whites.length}人います。</b>
+    このままだと新人かどうか分からないので、ここで色（区分）を割り当ててください。</p>` +
+    whites.map((p) => `<div class="row" style="margin:6px 0"><span style="min-width:120px">${p.name}</span>
+      <select data-white="${p.name}"><option value="">選んでください</option>
+      ${cats.map((c) => `<option value="${c}">${c}</option>`).join("")}</select></div>`).join("");
+  box.querySelectorAll("select[data-white]").forEach((sel) => {
+    sel.onchange = () => {
+      if (!sel.value) return;
+      const p = staff.find((x) => x.name === sel.dataset.white);
+      if (p) p.color = sel.value;
+      settings.roster = staff.map((x) => ({ name: x.name, color: x.color }));
+      saveSettings(); renderNg(); renderWhiteAssign();
+    };
+  });
 }
 
 // ---- 写真・スクショの読み取り（OCR） ----
@@ -2037,7 +2073,7 @@ $("dlSample").onclick = async () => {
     setStatus($("fileStatus"), "見本Excelを作れませんでした：" + e.message + "。通信環境を確認して、もう一度押してください。", false);
   }
 };
-$("dlTemplate").onclick = () => {
+if ($("dlTemplate")) $("dlTemplate").onclick = () => {
   const wb = XLSX.utils.book_new();
   const roster = (staff || dummyStaff()).map((p) => ({ name: p.name, color: p.color }));
   XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(roster), "名簿・希望");
@@ -2305,6 +2341,79 @@ $("helpModal").addEventListener("touchend", (e) => {
 }, { passive: true });
 showHelpSlide(0);
 try { if (!localStorage.getItem("shiftAppHelpSeen")) $("helpModal").classList.add("open"); } catch (e) {}
+// ---- 設定の引き継ぎ（QR / リンク） ----
+async function settingsLink() {
+  const { roster, ...rest } = settings;
+  const json = JSON.stringify(rest);
+  let payload;
+  if (window.CompressionStream) {
+    const stream = new Blob([json]).stream().pipeThrough(new CompressionStream("gzip"));
+    const buf = await new Response(stream).arrayBuffer();
+    payload = "g" + btoa(String.fromCharCode(...new Uint8Array(buf)))
+      .replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+  } else {
+    payload = "p" + btoa(unescape(encodeURIComponent(json)))
+      .replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+  }
+  return location.origin + location.pathname + "#s=" + payload;
+}
+let lastSettingsLink = "";
+$("makeSettingsQr").onclick = async () => {
+  try {
+    lastSettingsLink = await settingsLink();
+    $("copySettingsLink").style.display = "";
+    const box = $("settingsQr");
+    box.innerHTML = "";
+    try {
+      if (!window.QRCode) {
+        await new Promise((resolve, reject) => {
+          const s = document.createElement("script");
+          s.src = "https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js";
+          s.onload = resolve; s.onerror = reject;
+          document.head.appendChild(s);
+        });
+      }
+      new QRCode(box, { text: lastSettingsLink, width: 220, height: 220,
+        correctLevel: QRCode.CorrectLevel.M });
+      setStatus($("settingsStatus"),
+        `QRを作りました（リンクの長さ ${lastSettingsLink.length}文字）。別の端末で読み取ると設定が引き継がれます。`, true);
+    } catch (e) {
+      setStatus($("settingsStatus"),
+        "QRの表示に失敗しました。「リンクをコピー」から別の端末に送って開いてください。", false);
+    }
+  } catch (e) {
+    setStatus($("settingsStatus"), "QRを作れませんでした：" + e.message + "。通信環境を確認してください。", false);
+  }
+};
+$("copySettingsLink").onclick = async () => {
+  try { await navigator.clipboard.writeText(lastSettingsLink);
+    setStatus($("settingsStatus"), "リンクをコピーしました。別の端末で開いてください。", true);
+  } catch (e) { setStatus($("settingsStatus"), lastSettingsLink, true); }
+};
+(async () => {
+  const m = location.hash.match(/^#s=([gp])(.+)$/);
+  if (!m) return;
+  try {
+    const b64 = m[2].replace(/-/g, "+").replace(/_/g, "/");
+    const bin = atob(b64);
+    let json;
+    if (m[1] === "g") {
+      const bytes = Uint8Array.from(bin, (c) => c.charCodeAt(0));
+      const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream("gzip"));
+      json = await new Response(stream).text();
+    } else {
+      json = decodeURIComponent(escape(bin));
+    }
+    const imported = JSON.parse(json);
+    settings = Object.assign(settings, imported);
+    saveSettings();
+    history.replaceState(null, "", location.pathname);
+    setStatus($("fileStatus"), "設定を引き継ぎました。希望Excelを入れてください。", true);
+    setTimeout(() => location.reload(), 600);
+  } catch (e) {
+    setStatus($("fileStatus"), "設定の引き継ぎに失敗しました。QRをもう一度読み取ってください。", false);
+  }
+})();
 $("generate").onclick = generate;
 $("regen").onclick = generate;
 
@@ -2314,6 +2423,7 @@ function cellText(pi) {
   return `${storeLabel(p.store)}${fmtTime(p.start)}-${fmtTime(p.end)}`;
 }
 function renderResult(dates, busy) {
+  $("result").style.display = "";
   const r = lastResult;
   $("result").style.display = "block";
   const cards = [

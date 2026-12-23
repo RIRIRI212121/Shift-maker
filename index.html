@@ -45,7 +45,13 @@
   .seg{display:inline-flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
   .seg button{border:0;border-radius:0;padding:9px 18px}
   .seg button.on{background:var(--accent);color:#fff;font-weight:700}
-  details summary{cursor:pointer;font-weight:600;font-size:15px;padding:2px 0}
+  details summary{cursor:pointer;font-weight:600;font-size:15px;padding:10px 14px;
+    background:#eef2f7;border:1px solid var(--line);border-radius:10px;list-style:none;
+    display:flex;justify-content:space-between;align-items:center}
+  details summary::-webkit-details-marker{display:none}
+  details summary::after{content:"開く ▾";font-size:13px;color:var(--accent);font-weight:700;white-space:nowrap;margin-left:10px}
+  details[open] summary::after{content:"閉じる ▴"}
+  details summary:active{background:#dbeafe}
   table{border-collapse:collapse;width:100%;font-size:14px}
   th,td{border-bottom:1px solid var(--line);padding:8px 6px;text-align:left;vertical-align:middle}
   th{color:var(--muted);font-weight:600;font-size:12px}
@@ -233,7 +239,7 @@
     <input type="text" id="holidays" placeholder="店舗の休業日など 例: 2027-01-02" style="flex:1;min-width:220px">
   </div>
   <details style="margin-top:12px">
-    <summary style="cursor:pointer;font-weight:600;font-size:15px">繁忙期を設定する</summary>
+    <summary>繁忙期を設定する（セール・年末年始など）</summary>
   <div style="margin-top:12px">
     <div style="font-size:14px;margin-bottom:6px">繁忙日にする曜日</div>
     <div class="row" id="busyWeekdays"></div>
@@ -1722,7 +1728,6 @@ function loadWorkbook(wb, fileName) {
   locks.clear();
   renderNg();
   updateSteps();
-  try { $("generate").scrollIntoView({ behavior: "smooth", block: "center" }); } catch (e) {}
 }
 
 // ---- 写真・スクショの読み取り（OCR） ----
@@ -2041,7 +2046,6 @@ $("demo").onclick = () => {
   renderNg();
   updateSteps();
   setStatus($("fileStatus"), "ダミーデータ（38人）を用意しました。「シフトを作る」を押してください。", true);
-  try { $("generate").scrollIntoView({ behavior: "smooth", block: "center" }); } catch (e) {}
 };
 
 // ---- 休憩の設定 ----

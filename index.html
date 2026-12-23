@@ -261,6 +261,8 @@
     <span class="note" id="selectedDatesNote"></span>
   </div>
   <div id="calendar" style="margin-top:12px"></div>
+  <button class="primary" id="confirmPeriod" style="margin-top:14px">この期間でOK</button>
+  <div class="status" id="periodStatus"></div>
 </section>
 
 <section>
@@ -964,15 +966,27 @@ let hopes = null;   // Map name -> Map date -> {from,to}
 let lastResult = null, lastDates = null;
 const locks = new Map(); // "名前|日付" -> パターンindex（-1は空白でロック）
 
+let periodConfirmed = false;
 function updateSteps() {
   const loaded = !!(staff && staff.length);
   const made = !!lastResult;
   $("step1").className = loaded ? "done" : "now";
   $("step1").textContent = loaded ? "① Excelを入れる ✓" : "① Excelを入れる";
-  $("step2").className = made ? "done" : loaded ? "now" : "";
-  $("step2").textContent = made ? "② 期間を確認 ✓" : "② 期間を確認";
-  $("step3").className = made ? "done" : "";
+  $("step2").className = (periodConfirmed || made) ? "done" : loaded ? "now" : "";
+  $("step2").textContent = (periodConfirmed || made) ? "② 期間を確認 ✓" : "② 期間を確認";
+  $("step3").className = made ? "done" : (loaded && periodConfirmed) ? "now" : "";
   $("step3").textContent = made ? "③ シフトを作る ✓" : "③ シフトを作る";
+  const btn = $("confirmPeriod");
+  if (btn) {
+    btn.textContent = periodConfirmed ? "期間を確認しました ✓（変えたらもう一度押してください）" : "この期間でOK";
+    btn.disabled = periodConfirmed;
+  }
+}
+function unconfirmPeriod() {
+  if (!periodConfirmed) return;
+  periodConfirmed = false;
+  setStatus($("periodStatus"), "期間が変わりました。確認したら「この期間でOK」を押してください。", false);
+  updateSteps();
 }
 function setStatus(el, msg, ok) {
   el.textContent = msg;
@@ -996,6 +1010,7 @@ function halfDates(month, half) {
   return Array.from({ length: to - from + 1 }, (_, i) => dateKey(y, m, from + i));
 }
 function setSelectedDates(dates, inputDates) {
+  unconfirmPeriod();
   settings.selectedDatesInitialized = true;
   settings.selectedDates = [...new Set(dates || [])].sort();
   if (inputDates) settings.inputDates = [...new Set(inputDates)].sort();
@@ -1011,6 +1026,17 @@ function selectHalf(half) {
   renderHalf();
   setSelectedDates(halfDates(settings.month, half));
 }
+$("confirmPeriod").onclick = () => {
+  const dates = settings.selectedDates || [];
+  if (!dates.length) {
+    setStatus($("periodStatus"), "作成する日が選ばれていません。カレンダーで日付をタップしてください。", false);
+    return;
+  }
+  periodConfirmed = true;
+  setStatus($("periodStatus"),
+    `${dates[0]}〜${dates[dates.length - 1]}（${dates.length}日）で確認しました。下の「シフトを作る」を押してください。`, true);
+  updateSteps();
+};
 $("halfFirst").onclick = () => selectHalf("first");
 $("halfSecond").onclick = () => selectHalf("second");
 $("month").onchange = () => {
@@ -1205,6 +1231,7 @@ function periodDates(datesOverride) {
         settings.selectedDates = [...next].sort();
         settings.selectedDatesInitialized = true;
         saveSettings();
+        unconfirmPeriod();
         periodDates();
       };
     });

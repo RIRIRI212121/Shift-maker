@@ -3,12 +3,12 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>シフト作成</title>
+<title>シフピタ｜希望Excelを入れるだけのシフト作成</title>
 <meta name="theme-color" content="#2563eb">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<meta name="apple-mobile-web-app-title" content="シフト作成">
+<meta name="apple-mobile-web-app-title" content="シフピタ">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/svg+xml" href="icon.svg">
 <link rel="apple-touch-icon" href="icon.svg">
@@ -105,26 +105,84 @@
   .modalbox h2{font-size:19px;margin-bottom:12px}
   .modalbox ol{margin:0 0 14px;padding-left:22px;line-height:1.9;font-size:15px}
   .modalbox .sub{color:var(--muted);font-size:13.5px;line-height:1.7}
+  .slide{display:none}
+  .slide.on{display:block}
+  .slide h2{margin-bottom:8px}
+  .slide p{line-height:1.8;font-size:14.5px;margin:8px 0}
+  .slide .mock{border:1px solid var(--line);border-radius:10px;padding:10px;margin:12px 0;background:#fbfcfe;overflow-x:auto}
+  .slide table{border-collapse:collapse;font-size:12.5px;white-space:nowrap}
+  .slide th,.slide td{border:1px solid #d7dee8;padding:4px 8px;text-align:center}
+  .dots{display:flex;gap:6px;justify-content:center;margin:14px 0}
+  .dots span{width:8px;height:8px;border-radius:50%;background:#cbd5e1}
+  .dots span.on{background:var(--accent)}
+  .slideNav{display:flex;gap:10px;align-items:center}
+  .slideNav .primary{flex:1}
 </style>
 </head>
 <body>
 <header>
   <button id="helpBtn">？ 使い方</button>
-  <h1>シフト作成</h1>
+  <h1>シフピタ</h1>
   <p>希望Excelを入れて、ボタンを押すだけ。条件と人数はこの端末に保存されます。</p>
 </header>
 <main>
 <div class="modal" id="helpModal">
   <div class="modalbox">
-    <h2>使い方（3ステップ）</h2>
-    <ol>
-      <li><b>希望Excel・写真を入れる</b><br>みんなの希望が入ったExcel、またはシフト表のスクショを放り込むだけ。手元にないときは「ダミーデータで試す」で動きを見られます。</li>
-      <li><b>期間を確認する</b><br>希望の日付に合わせて自動で合います。繁忙日にしたい曜日・日・期間（セール等）もここで設定できます。</li>
-      <li><b>「シフトを作る」を押す</b><br>希望の中だけで組みます。足りない時間帯は赤く出るので、そこだけ後で調整してください。結果のセルをクリックするとロックできて、ロック以外だけ組み直せます。</li>
-    </ol>
-    <p class="sub">色ごとの条件（新人には補助がいる、など）と時間帯ごとの人数は、下の設定で変えられます。変えた内容はこの端末に自動で保存されるので、次回からはExcelを入れて押すだけです。</p>
-    <p class="sub">スマホでは、ブラウザの共有メニューから「ホーム画面に追加」すると、アプリのようにアイコンから開けます。</p>
-    <button class="primary" id="helpClose">分かった、始める</button>
+    <div class="slide on">
+      <h2>シフピタへようこそ</h2>
+      <p>みんなの希望が入ったExcelを入れて、「シフトを作る」を押すだけ。希望の中だけで組み立てて、足りない時間帯は赤く、削られた希望は黄色で教えてくれます。</p>
+      <div class="mock"><table>
+        <tr><th>名前</th><th>1日</th><th>2日</th><th>3日</th></tr>
+        <tr><td style="background:#66fdff">北田</td><td>8–12</td><td></td><td>9–14.5</td></tr>
+        <tr><td style="background:#92d051">佐々木</td><td>17–22.5</td><td>17–22.5</td><td></td></tr>
+        <tr><td style="background:#ffc001">原</td><td></td><td>17–22.5</td><td>17–22.5</td></tr>
+      </table></div>
+      <p class="sub">手元にExcelがないときは「ダミーデータで試す」で動きを見られます。</p>
+    </div>
+    <div class="slide">
+      <h2>Excelはこう作ってください</h2>
+      <p>名前の行に、日付ごとの「入れる時間」を開始と終了の数字で入れます。17時から22時半なら <b>17</b> と <b>22.5</b> です。</p>
+      <div class="mock"><table>
+        <tr><th>名前</th><th colspan="2">1日</th><th colspan="2">2日</th></tr>
+        <tr><td style="background:#66fdff">北田 直美</td><td>8</td><td>17</td><td></td><td></td></tr>
+        <tr><td style="background:#92d051">佐々木 治憲</td><td>12</td><td>22.5</td><td>17</td><td>22.5</td></tr>
+      </table></div>
+      <p>・空白の日は「休み希望」として扱います<br>
+      ・長い希望（12〜22.5など）は、その中で何時間か入る形になります<br>
+      ・今使っているシフト表のExcelをそのまま入れても大丈夫です</p>
+    </div>
+    <div class="slide">
+      <h2>名前は能力別に色分け</h2>
+      <p>名前のセルを色分けしておくと、色ごとの条件で組めます。例えばこんな分け方です。</p>
+      <div class="mock"><table>
+        <tr><td style="background:#66fdff">青</td><td style="text-align:left">ベテラン。教えられる、朝中心</td></tr>
+        <tr><td style="background:#92d051">緑</td><td style="text-align:left">学生。教えられる、夜中心</td></tr>
+        <tr><td style="background:#ffc001">オレンジ</td><td style="text-align:left">新人。補助がいる</td></tr>
+        <tr><td style="background:#ff97cb">ピンク</td><td style="text-align:left">入って3ヶ月以内。必ず誰かと一緒に</td></tr>
+      </table></div>
+      <p>色の意味はお店に合わせて自由に変えられます。新人を1人にしない、朝はベテラン中心、みたいな組み方を自動で守ります。</p>
+    </div>
+    <div class="slide">
+      <h2>期間と条件を確認</h2>
+      <p>Excelに入っている日付が自動で選ばれます。作らない日はカレンダーをタップして外してください。</p>
+      <p>・繁忙日は「繁忙期を設定する」から<br>
+      ・20時閉店みたいな日は、カレンダーを右クリック（スマホは長押し）で営業時間を変更<br>
+      ・時間帯ごとの必要人数も設定できます</p>
+      <p class="sub">設定はこの端末に保存されるので、次回からはExcelを入れて押すだけです。</p>
+    </div>
+    <div class="slide">
+      <h2>結果の見方</h2>
+      <p>・<b style="color:#dc2626">赤い表示</b>＝その時間帯にあと何人足りないか<br>
+      ・<b style="background:#fef08a;padding:0 4px">黄色いセル</b>＝希望があったけど削られた日。欠員が出たらここから声をかけられます<br>
+      ・数直線で、誰が何時から何時まで入っているか一目で確認できます</p>
+      <p>結果はExcelでダウンロードできます。数直線も一緒に付いてきます。気に入らない所はセルをクリックしてロックし、残りだけ組み直せます。</p>
+    </div>
+    <div class="dots" id="helpDots"></div>
+    <div class="slideNav">
+      <button id="helpSkip">スキップ</button>
+      <button id="helpBack" style="display:none">戻る</button>
+      <button class="primary" id="helpNext">次へ</button>
+    </div>
   </div>
 </div>
 
@@ -2088,12 +2146,38 @@ function generate() {
   btn.textContent = "考え中…";
   setTimeout(step, 30);
 }
-$("helpBtn").onclick = () => $("helpModal").classList.add("open");
-$("helpClose").onclick = () => {
+let helpSlide = 0;
+const helpSlides = document.querySelectorAll("#helpModal .slide");
+function showHelpSlide(i) {
+  helpSlide = Math.max(0, Math.min(i, helpSlides.length - 1));
+  helpSlides.forEach((el, idx) => el.classList.toggle("on", idx === helpSlide));
+  $("helpDots").innerHTML = [...helpSlides].map((_, idx) =>
+    `<span class="${idx === helpSlide ? "on" : ""}"></span>`).join("");
+  $("helpBack").style.display = helpSlide === 0 ? "none" : "";
+  $("helpNext").textContent = helpSlide === helpSlides.length - 1 ? "分かった、始める" : "次へ";
+}
+function closeHelp() {
   $("helpModal").classList.remove("open");
   try { localStorage.setItem("shiftAppHelpSeen", "1"); } catch (e) {}
+}
+$("helpBtn").onclick = () => { showHelpSlide(0); $("helpModal").classList.add("open"); };
+$("helpSkip").onclick = closeHelp;
+$("helpBack").onclick = () => showHelpSlide(helpSlide - 1);
+$("helpNext").onclick = () => {
+  if (helpSlide >= helpSlides.length - 1) closeHelp();
+  else showHelpSlide(helpSlide + 1);
 };
-$("helpModal").onclick = (e) => { if (e.target === $("helpModal")) $("helpClose").onclick(); };
+$("helpModal").onclick = (e) => { if (e.target === $("helpModal")) closeHelp(); };
+let helpTouchX = null;
+$("helpModal").addEventListener("touchstart", (e) => { helpTouchX = e.touches[0].clientX; }, { passive: true });
+$("helpModal").addEventListener("touchend", (e) => {
+  if (helpTouchX == null) return;
+  const dx = e.changedTouches[0].clientX - helpTouchX;
+  if (dx < -50) $("helpNext").click();
+  else if (dx > 50 && helpSlide > 0) showHelpSlide(helpSlide - 1);
+  helpTouchX = null;
+}, { passive: true });
+showHelpSlide(0);
 try { if (!localStorage.getItem("shiftAppHelpSeen")) $("helpModal").classList.add("open"); } catch (e) {}
 $("generate").onclick = generate;
 $("regen").onclick = generate;

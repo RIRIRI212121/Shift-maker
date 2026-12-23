@@ -311,10 +311,10 @@
     <summary>4. 時間帯ごとの人数 — 普段はそのままでOK</summary>
     <p class="hint" style="margin-top:8px">何時から何時まで何人にするかを変えられます。時間は数字で入力（例: 17.5）、人数は −／＋ で調整。時間帯の追加・削除もできます。変更は保存されます。</p>
     <div class="row" style="margin:10px 0">
-      <label style="font-size:14px">店舗名（白）</label>
+      <label style="font-size:14px">店舗・持ち場の名前（白）</label>
       <input type="text" id="storeNameA" style="width:140px">
       <span id="storeBWrap">
-        <label style="font-size:14px">店舗名（ピンク）</label>
+        <label style="font-size:14px">2つ目の名前（ピンク）</label>
         <input type="text" id="storeNameB" style="width:140px">
       </span>
       <button id="toggleStoreB"></button>
@@ -913,7 +913,7 @@ let settings = {
   bands: JSON.parse(JSON.stringify(DEFAULT_BANDS)),
   month: "", half: "first", holidays: "", ngPairs: [], selectedDates: [], inputDates: [], selectedDatesInitialized: false, dateHours: {},
   storeNames: { "大阪": "店舗1", "桜": "店舗2" },
-  busyWeekdays: [0, 5, 6], busyDates: "", specialFrom: "", specialTo: "", singleStore: false,
+  busyWeekdays: [0, 5, 6], busyDates: "", specialFrom: "", specialTo: "", singleStore: true,
   breaks: JSON.parse(JSON.stringify(DEFAULT_BREAKS)), exclusions: [],
 };
 try {
@@ -1402,7 +1402,8 @@ $("storeNameA").onchange = () => {
 function renderStoreToggle() {
   $("storeBWrap").style.display = settings.singleStore ? "none" : "";
   $("toggleStoreB").textContent = settings.singleStore
-    ? "2店舗目を戻す" : "2店舗目（ピンク）を削除して1店舗にする";
+    ? "＋ 店舗・持ち場を追加する（2店舗目／ホール・キッチンなど）"
+    : "2店舗目（ピンク）を削除して1店舗にする";
 }
 $("toggleStoreB").onclick = () => {
   settings.singleStore = !settings.singleStore;

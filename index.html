@@ -401,8 +401,11 @@
   <span class="note">長く考えるほど、不足が少ない案を探します</span>
 </div>
 <div class="modal" id="settingsModal">
-  <div class="modalbox">
+  <div class="modalbox" style="max-width:760px">
     <h2>設定</h2>
+    <p class="sub">最初に一度だけ、お店に合わせて設定してください。変更は自動で保存されますが、終わったら下の「保存して閉じる」を押してください。</p>
+    <div id="settingsBody"></div>
+    <h3 style="margin:18px 0 6px">設定の引き継ぎ（別の端末へ）</h3>
     <p class="sub">設定はこの端末に保存されます。店長のPCとスマホなど、別の端末でも同じ設定を使いたい時は、引き継ぎQRをその端末で読み取るか、リンクをコピーして開いてください。</p>
     <div id="settingsQr" style="margin:12px 0"></div>
     <div class="row">
@@ -410,7 +413,7 @@
       <button id="copySettingsLink" style="display:none">リンクをコピー</button>
     </div>
     <div class="status" id="settingsStatus"></div>
-    <button class="primary" id="settingsClose" style="margin-top:14px">閉じる</button>
+    <button class="primary" id="settingsSave" style="margin-top:14px">保存して閉じる</button>
   </div>
 </div>
 
@@ -2322,7 +2325,13 @@ function showHelpSlide(i) {
 }
 function closeHelp() {
   $("helpModal").classList.remove("open");
-  try { localStorage.setItem("shiftAppHelpSeen", "1"); } catch (e) {}
+  try {
+    const first = !localStorage.getItem("shiftAppHelpSeen");
+    localStorage.setItem("shiftAppHelpSeen", "1");
+    if (first && !localStorage.getItem("shiftAppSettingsDone")) {
+      $("settingsModal").classList.add("open");
+    }
+  } catch (e) {}
 }
 $("helpBtn").onclick = () => { showHelpSlide(0); $("helpModal").classList.add("open"); };
 $("helpSkip").onclick = closeHelp;
@@ -2416,8 +2425,34 @@ $("copySettingsLink").onclick = async () => {
     setStatus($("fileStatus"), "設定の引き継ぎに失敗しました。QRをもう一度読み取ってください。", false);
   }
 })();
+// 設定セクション（色条件・人数・組み合わせ・入らない・持ち場・考える時間）を設定モーダルへ移動
+(function moveSettings() {
+  const body = $("settingsBody");
+  for (const id of ["condDetails", "bandDetails", "ngDetails", "exDetails", "roleDetails"]) {
+    const det = $(id);
+    if (det) body.appendChild(det.closest("section") || det);
+  }
+  const think = $("thinkTime");
+  if (think) {
+    const wrap = document.createElement("div");
+    wrap.className = "row";
+    wrap.style.margin = "14px 0";
+    wrap.innerHTML = "<label style='font-size:14px'>考える時間</label>";
+    wrap.appendChild(think);
+    const note = document.createElement("span");
+    note.className = "note";
+    note.textContent = "長く考えるほど、不足が少ない案を探します";
+    wrap.appendChild(note);
+    body.appendChild(wrap);
+  }
+})();
 $("settingsBtn").onclick = () => $("settingsModal").classList.add("open");
-$("settingsClose").onclick = () => $("settingsModal").classList.remove("open");
+$("settingsSave").onclick = () => {
+  saveSettings();
+  try { localStorage.setItem("shiftAppSettingsDone", "1"); } catch (e) {}
+  $("settingsModal").classList.remove("open");
+  setStatus($("fileStatus"), "設定を保存しました。希望Excelを入れてください。", true);
+};
 $("settingsModal").onclick = (e) => {
   if (e.target === $("settingsModal")) $("settingsModal").classList.remove("open");
 };

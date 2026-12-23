@@ -117,7 +117,8 @@
   .dots span.on{background:var(--accent)}
   .slideNav{display:flex;gap:10px;align-items:center}
   .slideNav .primary{flex:1}
-  .steps{display:flex;gap:6px;margin:0 0 14px}
+  .steps{display:flex;gap:6px;margin:0 0 14px;position:sticky;top:8px;z-index:40;
+    background:rgba(244,246,248,.92);padding:6px;border-radius:14px;backdrop-filter:blur(4px)}
   .steps div{flex:1;text-align:center;font-size:12.5px;padding:8px 2px;border-radius:10px;
     background:#eef2f7;color:var(--muted);border:1px solid var(--line)}
   .steps div.now{background:#dbeafe;color:#1d4ed8;border-color:#93c5fd;font-weight:700}
@@ -129,7 +130,7 @@
 <body>
 <header>
   <button id="helpBtn">？ 使い方</button>
-  <h1>シフピタ</h1>
+  <h1><svg width="34" height="34" viewBox="0 0 64 64" aria-hidden="true" style="vertical-align:-6px;margin-right:8px"><rect x="2" y="2" width="60" height="60" rx="14" fill="#2563eb"/><rect x="12" y="16" width="40" height="36" rx="5" fill="#fff"/><rect x="12" y="16" width="40" height="10" rx="5" fill="#93c5fd"/><circle cx="21" cy="13" r="3.5" fill="#1d4ed8"/><circle cx="43" cy="13" r="3.5" fill="#1d4ed8"/><path d="M20 40l8 8 16-16" stroke="#2563eb" stroke-width="6" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>シフピタ</h1>
   <p>希望Excelを入れて、ボタンを押すだけ。条件と人数はこの端末に保存されます。</p>
 </header>
 <main>

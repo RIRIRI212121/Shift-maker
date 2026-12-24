@@ -138,7 +138,7 @@
   <button id="settingsBtn">⚙ 設定</button>
   <button id="helpBtn">？ 使い方</button>
   <h1><svg width="34" height="34" viewBox="0 0 64 64" aria-hidden="true" style="vertical-align:-6px;margin-right:8px"><rect x="2" y="2" width="60" height="60" rx="14" fill="#2563eb"/><rect x="12" y="16" width="40" height="36" rx="5" fill="#fff"/><rect x="12" y="16" width="40" height="10" rx="5" fill="#93c5fd"/><circle cx="21" cy="13" r="3.5" fill="#1d4ed8"/><circle cx="43" cy="13" r="3.5" fill="#1d4ed8"/><path d="M20 40l8 8 16-16" stroke="#2563eb" stroke-width="6" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>シフピタ</h1>
-  <p>希望Excelを入れて、ボタンを押すだけ。条件と人数はこの端末に保存されます。</p>
+  <p>希望Excelを入れて、<br>ボタンを押すだけ。条件と人数はこの端末に保存されます。</p>
 </header>
 <main>
 <div class="steps" id="steps">
@@ -1272,7 +1272,22 @@ function renderColors() {
     colorIn.type = "color";
     colorIn.value = cat.hex || "#e5e7eb";
     colorIn.style.cssText = "width:38px;height:30px;border:0;background:none;vertical-align:middle";
-    colorIn.onchange = () => { cat.hex = colorIn.value; saveSettings(); };
+    colorIn.title = "色を変更";
+    colorIn.onchange = () => { cat.hex = colorIn.value; saveSettings(); renderColors(); };
+    const presets = [["青","#66fdff"],["赤","#fca5a5"],["緑","#92d051"],["オレンジ","#ffc001"],
+      ["ピンク","#ff97cb"],["紫","#d8b4fe"],["黄色","#fde68a"],["水色","#7dd3fc"],["グレー","#e5e7eb"]];
+    const swatches = document.createElement("span");
+    swatches.style.cssText = "display:inline-flex;gap:3px;vertical-align:middle;margin:0 6px";
+    for (const [pname, phex] of presets) {
+      const sw = document.createElement("button");
+      sw.type = "button";
+      sw.title = pname + "にする";
+      sw.setAttribute("aria-label", cat.label + "を" + pname + "にする");
+      sw.style.cssText = `width:20px;height:20px;border-radius:50%;padding:0;background:${phex};` +
+        `border:${(cat.hex || "").toLowerCase() === phex ? "3px solid #2563eb" : "1px solid #cbd5e1"}`;
+      sw.onclick = () => { cat.hex = phex; saveSettings(); renderColors(); };
+      swatches.appendChild(sw);
+    }
     const nameIn = document.createElement("input");
     nameIn.type = "text";
     nameIn.value = cat.label;
@@ -1285,7 +1300,7 @@ function renderColors() {
       settings.categories = settings.categories.filter((c) => c !== cat);
       saveSettings(); renderColors();
     };
-    td1.append(colorIn, nameIn, del);
+    td1.append(colorIn, swatches, nameIn, del);
     const td2 = document.createElement("td");
     for (const [key, label] of RULE_LABELS) {
       const lab = document.createElement("label");
@@ -1306,8 +1321,11 @@ $("addCategory").onclick = () => {
   let n = settings.categories.length + 1;
   let key = `区分${n}`;
   while (catOf(key)) key = `区分${++n}`;
-  settings.categories.push({ key, label: key, hex: "#bfdbfe", rules: {} });
+  const palette = ["#fca5a5", "#d8b4fe", "#fde68a", "#7dd3fc", "#86efac"];
+  settings.categories.push({ key, label: key,
+    hex: palette[settings.categories.length % palette.length], rules: {} });
   saveSettings(); renderColors();
+  if (typeof renderWhiteAssign === "function") renderWhiteAssign();
 };
 $("maxStreakOn").checked = settings.maxStreak !== false;
 $("maxStreakDays").value = settings.maxStreakDays != null ? settings.maxStreakDays : 6;
@@ -1781,7 +1799,7 @@ function renderWhiteAssign() {
   const box = $("whiteAssign");
   const whites = (staff || []).filter((p) => p.color === "白");
   if (!whites.length) { box.style.display = "none"; box.innerHTML = ""; return; }
-  const cats = (settings.categories || []).map((c) => c.name).filter((n) => n !== "白");
+  const cats = (settings.categories || []).map((c) => c.key).filter((n) => n !== "白");
   box.style.display = "";
   box.innerHTML = `<p class="hint" style="color:#b45309"><b>色分けされていない人が${whites.length}人います。</b>
     このままだと新人かどうか分からないので、ここで色（区分）を割り当ててください。</p>` +

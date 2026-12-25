@@ -933,15 +933,15 @@ let settings = {
   colorRules: JSON.parse(JSON.stringify(DEFAULT_COLOR_RULES)),
   bands: JSON.parse(JSON.stringify(DEFAULT_BANDS)),
   month: "", half: "first", holidays: "", ngPairs: [], selectedDates: [], inputDates: [], selectedDatesInitialized: false, dateHours: {},
-  storeNames: { "大阪": "店舗1", "桜": "店舗2" },
+  storeNames: { "大阪": "店舗A", "桜": "店舗B" },
   busyWeekdays: [0, 5, 6], busyDates: "", specialFrom: "", specialTo: "", singleStore: true,
   breaks: JSON.parse(JSON.stringify(DEFAULT_BREAKS)), exclusions: [],
 };
 try {
   const saved = JSON.parse(localStorage.getItem("shiftAppSettings") || "null");
   if (saved && saved.storeNames) {
-    if (saved.storeNames["大阪"] === "大阪駅") saved.storeNames["大阪"] = "店舗1";
-    if (saved.storeNames["桜"] === "桜橋") saved.storeNames["桜"] = "店舗2";
+    if (["大阪駅", "店舗1"].includes(saved.storeNames["大阪"])) saved.storeNames["大阪"] = "店舗A";
+    if (["桜橋", "店舗2"].includes(saved.storeNames["桜"])) saved.storeNames["桜"] = "店舗B";
   }
   if (saved) settings = Object.assign(settings, saved);
 } catch (e) {}
@@ -1435,7 +1435,7 @@ $("storeNameA").value = storeLabel("大阪");
 $("storeNameB").value = storeLabel("桜");
 $("storeNameA").onchange = () => {
   settings.storeNames = settings.storeNames || {};
-  settings.storeNames["大阪"] = $("storeNameA").value.trim() || "店舗1";
+  settings.storeNames["大阪"] = $("storeNameA").value.trim() || "店舗A";
   saveSettings(); renderBands();
 };
 function renderStoreToggle() {
@@ -1451,7 +1451,7 @@ $("toggleStoreB").onclick = () => {
 renderStoreToggle();
 $("storeNameB").onchange = () => {
   settings.storeNames = settings.storeNames || {};
-  settings.storeNames["桜"] = $("storeNameB").value.trim() || "店舗2";
+  settings.storeNames["桜"] = $("storeNameB").value.trim() || "店舗B";
   saveSettings(); renderBands();
 };
 
@@ -2793,7 +2793,7 @@ function gridRows(storePrefix) {
       if (pi < 0) return ["", ""];
       const p = PATTERNS[pi];
       return storePrefix
-        ? [`${p.store === "桜" ? storeLabel("桜").slice(0, 1) : ""}${p.start}`, p.end]
+        ? [`${p.store === "桜" ? (storeLabel("桜").match(/[A-Za-z0-9]$/) || [storeLabel("桜").slice(0, 1)])[0] : ""}${p.start}`, p.end]
         : [p.start, p.end];
     }), p.name, ""]);
   });

@@ -426,6 +426,7 @@
     </div>
     <div class="status" id="settingsStatus"></div>
     <button class="primary" id="settingsSave" style="margin-top:14px">保存して閉じる</button>
+    <p class="sub" style="margin-top:12px">困ったことや改善要望があれば、<a class="feedbackLink" data-where="settings" href="https://docs.google.com/forms/d/e/1FAIpQLSecfwwzgHVX2TcLyd74JofhcwEkLXzFeTJKcq3JhrH7UQ4uuQ/viewform" target="_blank" rel="noopener">こちらのフォーム</a>から教えてください。</p>
   </div>
 </div>
 
@@ -456,9 +457,13 @@
   <p class="note">休みの日は空白です。不足や新人の単独がある場合は上に赤く表示されます。<br>
   <b>ここだけ残したい所はセルをクリック</b>するとロックされます（名前をクリックでその人の行全部、日付をクリックでその日全部）。
   ロックした所はそのままで、「別の案を作る」で残りだけ組み直せます。</p>
+  <p class="note" style="margin-top:14px">使いにくい所や、あったらいい機能があれば教えてください。<a class="feedbackLink" data-where="result" href="https://docs.google.com/forms/d/e/1FAIpQLSecfwwzgHVX2TcLyd74JofhcwEkLXzFeTJKcq3JhrH7UQ4uuQ/viewform" target="_blank" rel="noopener">ご意見・改善要望はこちら</a></p>
 </section>
 
 </main>
+<footer style="text-align:center;padding:18px 12px 28px" class="note">
+  シフピタへの<a class="feedbackLink" data-where="footer" href="https://docs.google.com/forms/d/e/1FAIpQLSecfwwzgHVX2TcLyd74JofhcwEkLXzFeTJKcq3JhrH7UQ4uuQ/viewform" target="_blank" rel="noopener">ご意見・改善要望はこちら</a>
+</footer>
 <div class="modal" id="hoursModal">
   <div class="modalbox">
     <h2 id="hoursTitle">営業時間</h2>
@@ -2479,6 +2484,8 @@ $("copySettingsLink").onclick = async () => {
     body.appendChild(wrap);
   }
 })();
+document.querySelectorAll(".feedbackLink").forEach((el) =>
+  el.addEventListener("click", () => track("feedback_click", { where: el.dataset.where })));
 $("settingsBtn").onclick = () => { $("settingsModal").classList.add("open"); track("settings_open"); };
 $("settingsSave").onclick = () => {
   saveSettings();

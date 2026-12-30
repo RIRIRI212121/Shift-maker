@@ -418,16 +418,6 @@
   </details>
 </section>
 
-<div class="row" style="justify-content:center">
-  <label style="font-size:14px">考える時間</label>
-  <select id="thinkTime">
-    <option value="3">3秒（速い）</option>
-    <option value="10" selected>10秒（おすすめ）</option>
-    <option value="30">30秒（不足を一番減らす）</option>
-    <option value="60">60秒（じっくり）</option>
-  </select>
-  <span class="note">長く考えるほど、不足が少ない案を探します</span>
-</div>
 <div class="modal" id="settingsModal">
   <div class="modalbox" style="max-width:760px">
     <h2>設定</h2>
@@ -446,6 +436,16 @@
   </div>
 </div>
 
+<div class="row" style="justify-content:center">
+  <label style="font-size:14px">考える時間</label>
+  <select id="thinkTime">
+    <option value="3">3秒（速い）</option>
+    <option value="10" selected>10秒（おすすめ）</option>
+    <option value="30">30秒（不足を一番減らす）</option>
+    <option value="60">60秒（じっくり）</option>
+  </select>
+  <span class="note">長く考えるほど、不足が少ない案を探します</span>
+</div>
 <button class="primary" id="generate">シフトを作る</button>
 <div class="status" id="genStatus"></div>
 <div class="genbar" id="genBar"><i></i></div>
@@ -2532,19 +2532,6 @@ $("copySettingsLink").onclick = async () => {
   for (const id of ["condDetails", "bandDetails", "ngDetails", "exactDetails", "exDetails", "roleDetails"]) {
     const det = $(id);
     if (det) body.appendChild(det.closest("section") || det);
-  }
-  const think = $("thinkTime");
-  if (think) {
-    const wrap = document.createElement("div");
-    wrap.className = "row";
-    wrap.style.margin = "14px 0";
-    wrap.innerHTML = "<label style='font-size:14px'>考える時間</label>";
-    wrap.appendChild(think);
-    const note = document.createElement("span");
-    note.className = "note";
-    note.textContent = "長く考えるほど、不足が少ない案を探します";
-    wrap.appendChild(note);
-    body.appendChild(wrap);
   }
 })();
 document.querySelectorAll(".feedbackLink").forEach((el) =>

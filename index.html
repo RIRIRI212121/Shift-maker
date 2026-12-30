@@ -313,6 +313,10 @@
       できるだけ5.5時間以内にする（6時間以上は休憩が要るため）</label>
     </p>
     <p style="margin:12px 0 0">
+      <label class="chk"><input type="checkbox" id="maxSpanOn">
+      基本は1日8時間までにする（希望が8時間を超えていても、不足が出る時だけ8時間以上にします）</label>
+    </p>
+    <p style="margin:12px 0 0">
       <label class="chk"><input type="checkbox" id="allowNoHope">
       希望のない日にも入れる（不足を埋めるため。初期設定はオフ＝希望の中だけで組む）</label>
     </p>
@@ -347,6 +351,18 @@
       <button id="ngAdd">一緒にしない</button>
     </div>
     <div id="ngList" style="margin-top:10px"></div>
+  </details>
+</section>
+
+<section>
+  <details id="exactDetails">
+    <summary>設定：希望をそのまま通す人（社会保険加入者など）</summary>
+    <p class="hint" style="margin-top:8px">選んだ人は、希望の開始〜終了がそのままシフトになります。削ったり短くしたりしません。Excelを入れた後に選べます。設定はこの端末に保存されます。</p>
+    <div class="row">
+      <select id="exactPerson"></select>
+      <button id="exactAdd">そのまま通す</button>
+    </div>
+    <div id="exactList" style="margin-top:10px"></div>
   </details>
 </section>
 
@@ -598,7 +614,8 @@ function solveShift(staff, hopes, dates, busy, settings, opts = {}) {
   const ngPairs = (settings.ngPairs || [])
     .map(([a, b]) => [nameIndex.get(a), nameIndex.get(b)])
     .filter(([a, b]) => a != null && b != null && a !== b);
-  const fixed = settings.fixed || {}; // "名前|日付" -> パターンindex（-1は空白で固定）
+  const fixed = settings.fixed || {};
+  const exactHope = new Set(settings.exactHope || []); // 希望をそのまま通す人（社会保険加入者など） // "名前|日付" -> パターンindex（-1は空白で固定）
   const isFixed = (i, d) => Object.prototype.hasOwnProperty.call(fixed, `${staff[i].name}|${dates[d]}`);
 
   const bandsOfDay = dates.map((date, d) => {
@@ -676,6 +693,17 @@ function solveShift(staff, hopes, dates, busy, settings, opts = {}) {
             if (rule.night && p.start < 12 && !hasHope) return false;
             return true;
           });
+        }
+      }
+      if (exactHope.has(person.name) && win && !person.ng.has(date)) {
+        // 希望の開始〜終了をそのまま入れる。店舗は不足に合わせて選べるよう両方候補にする
+        list = [];
+        for (const store of settings.singleStore ? ["大阪"] : ["大阪", "桜"]) {
+          let pi = PATTERNS.findIndex((p) => p.store === store && p.start === win.from && p.end === win.to);
+          if (pi < 0) { PATTERNS.push({ store, name: `${win.from}-${win.to}`, start: win.from, end: win.to }); pi = PATTERNS.length - 1; }
+          const rp = (settings.rolePrefs || {})[person.name];
+          if (rp && rp[store] === "no") continue;
+          list.push(pi);
         }
       }
       if (isFixed(i, d)) {
@@ -774,11 +802,15 @@ function solveShift(staff, hopes, dates, busy, settings, opts = {}) {
         const span = PATTERNS[pi].end - PATTERNS[pi].start;
         if (settings.preferShortShift !== false && span > 5.5)
           cost += (span - 5.5) * (settings.shortShiftPenalty != null ? settings.shortShiftPenalty : 40);
+        // 基本は8時間まで。不足が出る時だけ超えられるよう、不足ペナルティより軽く罰する
+        const maxSpan = settings.maxSpanHours != null ? settings.maxSpanHours : 8;
+        if (settings.maxSpanOn !== false && span > maxSpan && !exactHope.has(person.name))
+          cost += (span - maxSpan) * 60;
         if (d + 1 < D && Date.parse(dates[d + 1] + "T00:00:00Z") - Date.parse(dates[d] + "T00:00:00Z") === 86400000 &&
             assign[i][d + 1] >= 0 && PATTERNS[pi].end >= 22 && PATTERNS[assign[i][d + 1]].start <= 9.5 &&
             settings.lastToMorning !== false) cost += 5000;
       } else if (hopeDates[i].has(d)) {
-        cost += 25; // 希望を削った
+        cost += exactHope.has(person.name) ? 100000 : 25; // 希望を削った（そのまま通す人は絶対削らない）
       }
     }
     if (rule.pinch) {
@@ -947,7 +979,7 @@ const RULE_LABELS = [
 let settings = {
   colorRules: JSON.parse(JSON.stringify(DEFAULT_COLOR_RULES)),
   bands: JSON.parse(JSON.stringify(DEFAULT_BANDS)),
-  month: "", half: "first", holidays: "", ngPairs: [], selectedDates: [], inputDates: [], selectedDatesInitialized: false, dateHours: {},
+  month: "", half: "first", holidays: "", ngPairs: [], exactHope: [], selectedDates: [], inputDates: [], selectedDatesInitialized: false, dateHours: {},
   storeNames: { "大阪": "店舗A", "桜": "店舗B" },
   busyWeekdays: [0, 5, 6], busyDates: "", specialFrom: "", specialTo: "", singleStore: true,
   breaks: JSON.parse(JSON.stringify(DEFAULT_BREAKS)), exclusions: [],
@@ -1368,6 +1400,8 @@ if (JSON.stringify(settings.breaks) === JSON.stringify([{ overHours: 9, breakMin
   saveSettings();
 }
 $("preferShortShift").checked = settings.preferShortShift !== false;
+$("maxSpanOn").checked = settings.maxSpanOn !== false;
+$("maxSpanOn").onchange = () => { settings.maxSpanOn = $("maxSpanOn").checked; saveSettings(); };
 $("preferShortShift").onchange = () => {
   settings.preferShortShift = $("preferShortShift").checked;
   saveSettings();
@@ -2278,8 +2312,35 @@ function renderNg() {
     list.appendChild(span);
   });
 }
+function renderExact() {
+  const names = staff ? staff.map((p) => p.name) : [];
+  const sel = $("exactPerson");
+  const cur = sel.value;
+  sel.innerHTML = names.map((n) => `<option>${n}</option>`).join("");
+  if (names.includes(cur)) sel.value = cur;
+  const list = $("exactList");
+  list.innerHTML = "";
+  (settings.exactHope || []).forEach((name, idx) => {
+    const span = document.createElement("span");
+    span.className = "ngitem";
+    span.append(document.createTextNode(`${name}（希望そのまま）`));
+    const del = document.createElement("button");
+    del.textContent = "✕";
+    del.title = "この人を外す";
+    del.onclick = () => { settings.exactHope.splice(idx, 1); saveSettings(); renderExact(); };
+    span.appendChild(del);
+    list.appendChild(span);
+  });
+}
+$("exactAdd").onclick = () => {
+  const name = $("exactPerson").value;
+  if (!name) return;
+  settings.exactHope = settings.exactHope || [];
+  if (!settings.exactHope.includes(name)) { settings.exactHope.push(name); saveSettings(); }
+  renderExact();
+};
 const _renderNgBase = renderNg;
-renderNg = function () { _renderNgBase(); renderExclusions(); renderRoles(); };
+renderNg = function () { _renderNgBase(); renderExclusions(); renderRoles(); renderExact(); };
 $("ngAdd").onclick = () => {
   const a = $("ngA").value, b = $("ngB").value;
   if (!a || !b || a === b) return;
@@ -2320,7 +2381,7 @@ function generate() {
           maxStreak: settings.maxStreak !== false,
           maxStreakDays: settings.maxStreakDays != null ? settings.maxStreakDays : 6,
           lastToMorning: settings.lastToMorning !== false,
-          ngPairs: settings.ngPairs || [], breaks: settings.breaks, exclusions: settings.exclusions || [], rolePrefs: settings.rolePrefs || {},
+          ngPairs: settings.ngPairs || [], exactHope: settings.exactHope || [], maxSpanOn: settings.maxSpanOn !== false, breaks: settings.breaks, exclusions: settings.exclusions || [], rolePrefs: settings.rolePrefs || {},
           fixed: Object.fromEntries(locks) },
         { iterations: 250000 });
       tries++;

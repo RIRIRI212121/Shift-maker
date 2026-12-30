@@ -802,10 +802,12 @@ function solveShift(staff, hopes, dates, busy, settings, opts = {}) {
         const span = PATTERNS[pi].end - PATTERNS[pi].start;
         if (settings.preferShortShift !== false && span > 5.5)
           cost += (span - 5.5) * (settings.shortShiftPenalty != null ? settings.shortShiftPenalty : 40);
-        // 基本は8時間まで。不足が出る時だけ超えられるよう、不足ペナルティより軽く罰する
+        // 基本は8時間まで。優先順位は「不足ゼロ」が前提で、8時間超えは最終手段。
+        // 不足ペナルティ（30分あたり75〜150）よりは軽く、それ以外の調整
+        // （希望を削る25・サブ配置80・5.5時間超え等）より重く罰する。
         const maxSpan = settings.maxSpanHours != null ? settings.maxSpanHours : 8;
         if (settings.maxSpanOn !== false && span > maxSpan && !exactHope.has(person.name))
-          cost += (span - maxSpan) * 60;
+          cost += 30 + (span - maxSpan) * 100;
         if (d + 1 < D && Date.parse(dates[d + 1] + "T00:00:00Z") - Date.parse(dates[d] + "T00:00:00Z") === 86400000 &&
             assign[i][d + 1] >= 0 && PATTERNS[pi].end >= 22 && PATTERNS[assign[i][d + 1]].start <= 9.5 &&
             settings.lastToMorning !== false) cost += 5000;

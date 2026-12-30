@@ -2529,7 +2529,7 @@ $("copySettingsLink").onclick = async () => {
 // 設定セクション（色条件・人数・組み合わせ・入らない・持ち場・考える時間）を設定モーダルへ移動
 (function moveSettings() {
   const body = $("settingsBody");
-  for (const id of ["condDetails", "bandDetails", "ngDetails", "exDetails", "roleDetails"]) {
+  for (const id of ["condDetails", "bandDetails", "ngDetails", "exactDetails", "exDetails", "roleDetails"]) {
     const det = $(id);
     if (det) body.appendChild(det.closest("section") || det);
   }

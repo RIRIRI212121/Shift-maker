@@ -239,7 +239,7 @@
 
 <section>
   <h2><span class="step">2</span>期間を確認する</h2>
-  <p class="hint">Excelに入っている日付が最初から青く選ばれます。作らない日はカレンダーをタップして外してください。もう一度タップすると戻ります。営業時間が違う日は、右クリック（スマホは長押し）で変更できます。</p>
+  <p class="hint">Excelに入っている日付が最初から青く選ばれます。作らない日はカレンダーをタップして外してください。もう一度タップすると戻ります。繁忙日にしたい日や営業時間が違う日は、右クリック（スマホは長押し）で変更できます。</p>
   <div class="row">
     <input type="month" id="month">
     <span class="seg">
@@ -482,8 +482,9 @@
 </footer>
 <div class="modal" id="hoursModal">
   <div class="modalbox">
-    <h2 id="hoursTitle">営業時間</h2>
-    <p class="sub">この日だけ営業時間が違う場合に設定します。シフトはこの時間の外には入りません。</p>
+    <h2 id="hoursTitle">この日の設定</h2>
+    <p class="sub">この日を繁忙日にしたり、営業時間が違う場合に設定します。シフトは営業時間の外には入りません。</p>
+    <p style="margin-top:10px"><label class="chk"><input type="checkbox" id="hoursBusy"> この日を繁忙日にする（人数多めで組む）</label></p>
     <p class="row" style="margin-top:14px">
       <label>開店 <input type="number" id="hoursOpen" class="timein" min="0" max="24" step="0.5"></label>
       <span>〜</span>
@@ -1188,10 +1189,11 @@ function openHoursEditor(date) {
   hoursEditingDate = date;
   const dh = (settings.dateHours || {})[date];
   const starts = settings.bands.map((b) => b.start), ends = settings.bands.map((b) => b.end);
-  $("hoursTitle").textContent = `${date} の営業時間`;
+  $("hoursTitle").textContent = `${date} の設定`;
   $("hoursOpen").value = dh && dh.open != null ? dh.open : Math.min(...starts);
   $("hoursClose").value = dh && dh.close != null ? dh.close : Math.max(...ends);
   $("hoursClosed").checked = !!(dh && dh.closed);
+  $("hoursBusy").checked = new Set((settings.busyDates || "").split(/[,、\s]+/).filter(Boolean)).has(date);
   $("hoursStatus").textContent = "";
   $("hoursModal").classList.add("open");
 }
@@ -1199,7 +1201,13 @@ function closeHoursEditor() { $("hoursModal").classList.remove("open"); hoursEdi
 $("hoursCancel").onclick = closeHoursEditor;
 $("hoursModal").onclick = (e) => { if (e.target === $("hoursModal")) closeHoursEditor(); };
 $("hoursClear").onclick = () => {
-  if (hoursEditingDate && settings.dateHours) delete settings.dateHours[hoursEditingDate];
+  if (hoursEditingDate) {
+    if (settings.dateHours) delete settings.dateHours[hoursEditingDate];
+    const set = new Set((settings.busyDates || "").split(/[,、\s]+/).filter(Boolean));
+    set.delete(hoursEditingDate);
+    settings.busyDates = [...set].sort().join(", ");
+    $("busyDates").value = settings.busyDates;
+  }
   saveSettings(); closeHoursEditor(); periodDates();
 };
 $("hoursSave").onclick = () => {
@@ -1212,6 +1220,10 @@ $("hoursSave").onclick = () => {
   }
   settings.dateHours = settings.dateHours || {};
   settings.dateHours[hoursEditingDate] = closed ? { closed: true } : { open, close };
+  const busySet = new Set((settings.busyDates || "").split(/[,、\s]+/).filter(Boolean));
+  if ($("hoursBusy").checked) busySet.add(hoursEditingDate); else busySet.delete(hoursEditingDate);
+  settings.busyDates = [...busySet].sort().join(", ");
+  $("busyDates").value = settings.busyDates;
   saveSettings(); closeHoursEditor(); periodDates();
 };
 function periodDates(datesOverride) {
@@ -1273,12 +1285,12 @@ function periodDates(datesOverride) {
         const mark = busyOf(s) === "busy" && !hol ? `<span class="hname">繁忙日</span>` : "";
         const dh = (settings.dateHours || {})[s];
         const hoursMark = dh ? `<span class="hname" style="color:#ea580c;font-weight:700">${dh.closed ? "休業" : `${fmtTime(dh.open)}〜${fmtTime(dh.close)}`}</span>` : "";
-        html += `<button type="button" class="${cls}" data-cal-date="${s}" aria-pressed="${selected}" title="${selected ? "タップでこの日の作成を解除" : "タップでこの日を作成対象にする"}。右クリック／長押しで営業時間変更">${d}${hol ? `<span class="hname">${hol}</span>` : ""}${mark}${hoursMark}</button>`;
+        html += `<button type="button" class="${cls}" data-cal-date="${s}" aria-pressed="${selected}" title="${selected ? "タップでこの日の作成を解除" : "タップでこの日を作成対象にする"}。右クリック／長押しで繁忙日・営業時間の設定">${d}${hol ? `<span class="hname">${hol}</span>` : ""}${mark}${hoursMark}</button>`;
       }
       html += "</div>";
     }
     cal.innerHTML = html +
-      `<p class="note">青く囲んだ日だけシフトを作ります。もう一度タップすると、その日の作成を解除します。右クリック／長押しでその日の営業時間を変更できます。赤い日が祝日です。</p>`;
+      `<p class="note">青く囲んだ日だけシフトを作ります。もう一度タップすると、その日の作成を解除します。右クリック／長押しでその日を繁忙日にしたり営業時間を変更できます。赤い日が祝日です。</p>`;
     cal.querySelectorAll("[data-cal-date]").forEach((btn) => {
       let pressTimer = null, longPressed = false;
       btn.oncontextmenu = (e) => { e.preventDefault(); openHoursEditor(btn.dataset.calDate); };
